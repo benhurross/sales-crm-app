@@ -3,6 +3,8 @@ export interface DashboardLead {
   producerId: number;
   prospectName: string;
   startWorkingDate: string;
+  /** Policy start or renewal date: the month the production counts in. */
+  policyDate: string;
   rfqType: "New" | "Renewal";
   cob: "General" | "Medical" | "Motor";
   status: "Secured" | "Pending" | "Lost";
@@ -99,7 +101,7 @@ export function statusBreakdown(leads: DashboardLead[], groupOf: (l: DashboardLe
   return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export const monthOf = (l: DashboardLead) => l.startWorkingDate.slice(0, 7);
+export const monthOf = (l: DashboardLead) => l.policyDate.slice(0, 7);
 
 export const AGING_BUCKETS = ["0-30", "31-60", "61-90", "90+"] as const;
 
@@ -203,9 +205,12 @@ export function paceStatus(achievement: number, pace: number): { label: string; 
 export const TONE_COLORS: Record<Tone, string> = { good: "#10b981", warning: "#f59e0b", critical: "#ef4444" };
 export const STATUS_COLORS = { Secured: TONE_COLORS.good, Pending: TONE_COLORS.warning, Lost: TONE_COLORS.critical };
 
-/** Share of the calendar year elapsed at `date`, for comparing year-to-date results against an annual target. */
-export function yearElapsed(date: Date): number {
-  const start = new Date(date.getFullYear(), 0, 1).getTime();
-  const end = new Date(date.getFullYear() + 1, 0, 1).getTime();
-  return (date.getTime() - start) / (end - start);
+/**
+ * Share of `year` elapsed at `date`, for comparing year-to-date results against an annual target:
+ * 1 for a past year and 0 for a future one.
+ */
+export function yearElapsed(date: Date, year = date.getFullYear()): number {
+  const start = new Date(year, 0, 1).getTime();
+  const end = new Date(year + 1, 0, 1).getTime();
+  return Math.min(1, Math.max(0, (date.getTime() - start) / (end - start)));
 }

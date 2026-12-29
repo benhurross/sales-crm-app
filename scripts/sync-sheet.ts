@@ -86,6 +86,8 @@ sheet("IMPORTRANGE").eachRow((row, idx) => {
     producerId: pid,
     prospectName,
     startWorkingDate,
+    // new rows only: the app keeps the policy date salesmen enter
+    policyDate: startWorkingDate,
     rfqType: rfq === "renewal" ? "Renewal" : "New",
     cob: cob === "medical" ? "Medical" : cob === "motor" ? "Motor" : "General",
     bor: yes(cell(row, 6)),

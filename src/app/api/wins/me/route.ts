@@ -4,10 +4,11 @@ import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
+import { targetFor } from "@/server/years";
 
 async function myProducer(userId: string) {
   const [p] = await db
-    .select({ id: schema.producer.id, annualTarget: schema.producer.annualTarget })
+    .select({ id: schema.producer.id })
     .from(schema.producer)
     .where(eq(schema.producer.userId, userId))
     .limit(1);
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
         premium: schema.lead.estimatedPremium,
         securedAt: schema.lead.securedAt,
         celebratedAt: schema.lead.celebratedAt,
+        policyDate: schema.lead.policyDate,
       })
       .from(schema.lead)
       .where(and(eq(schema.lead.producerId, producer.id), eq(schema.lead.status, "Secured")))
@@ -41,17 +43,27 @@ export async function GET(request: Request) {
       .where(and(eq(schema.lead.producerId, producer.id), isNull(schema.winKudos.seenAt))),
   ]);
 
-  const all = wins.map((w) => ({ id: w.id, premium: Number(w.premium), securedAt: w.securedAt }));
-  const celebrations = wins
-    .filter((w) => w.securedAt && !w.celebratedAt)
+  const yearOf = (w: { policyDate: string }) => Number(w.policyDate.slice(0, 4));
+  const all = wins.map((w) => ({ id: w.id, premium: Number(w.premium), securedAt: w.securedAt, year: yearOf(w) }));
+  const pending = wins.filter((w) => w.securedAt && !w.celebratedAt);
+  const years = [...new Set(pending.map(yearOf))];
+  const targets = new Map(
+    await Promise.all(
+      years.map(async (y) => {
+        const [t] = await db.select({ target: targetFor(y) }).from(schema.producer).where(eq(schema.producer.id, producer.id));
+        return [y, Number(t.target)] as const;
+      }),
+    ),
+  );
+  const celebrations = pending
     .map((w) => ({
       id: w.id,
       client: w.client,
       premium: Number(w.premium),
       ...celebrationFor(
-        { premium: Number(w.premium), securedAt: w.securedAt! },
+        { premium: Number(w.premium), securedAt: w.securedAt!, year: yearOf(w) },
         all.filter((o) => o.id !== w.id),
-        Number(producer.annualTarget),
+        targets.get(yearOf(w)) ?? 0,
       ),
     }));
 

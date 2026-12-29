@@ -5,6 +5,7 @@ import { apiError } from "@/server/api-error";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
+import { targetFor } from "@/server/years";
 
 /**
  * Badges for every producer, the signed-in user's own badges, and the Win of the Week.
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   const session = await getSession(request);
   if (!session) return apiError(request, "unauthorized", 401);
 
+  const year = new Date().getFullYear();
   const [wins, producers] = await Promise.all([
     db
       .select({
@@ -21,17 +23,18 @@ export async function GET(request: Request) {
         producerId: schema.lead.producerId,
         premium: schema.lead.estimatedPremium,
         securedAt: schema.lead.securedAt,
+        policyDate: schema.lead.policyDate,
         client: schema.lead.prospectName,
         producer: schema.producer.name,
       })
       .from(schema.lead)
       .innerJoin(schema.producer, eq(schema.lead.producerId, schema.producer.id))
       .where(eq(schema.lead.status, "Secured")),
-    db.select({ id: schema.producer.id, userId: schema.producer.userId, annualTarget: schema.producer.annualTarget }).from(schema.producer),
+    db.select({ id: schema.producer.id, userId: schema.producer.userId, annualTarget: targetFor(year) }).from(schema.producer),
   ]);
 
-  const secured = wins.map((w) => ({ ...w, premium: Number(w.premium) }));
-  const badges = producerBadges(secured, new Map(producers.map((p) => [p.id, Number(p.annualTarget)])));
+  const secured = wins.map((w) => ({ ...w, premium: Number(w.premium), year: Number(w.policyDate.slice(0, 4)) }));
+  const badges = producerBadges(secured, new Map(producers.map((p) => [p.id, Number(p.annualTarget)])), year);
   const mine = producers.find((p) => p.userId === session.user.id);
   const top = winOfTheWeek(secured, new Date());
 

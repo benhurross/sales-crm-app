@@ -20,6 +20,7 @@ const leadSchema = z.object({
   prospectClientId: z.string().optional(),
   producerId: z.string().min(1, "selectProducer"),
   startWorkingDate: z.string().min(1, "required"),
+  policyDate: z.string().optional(),
   rfqType: z.enum(["New", "Renewal"]),
   cob: z.enum(["General", "Medical", "Motor"]),
   bor: z.boolean(),
@@ -72,6 +73,7 @@ export function LeadFormDialog({ open, onOpenChange, defaults, onSubmit, isPendi
       prospectClientId: defaults?.prospectClientId ?? undefined,
       producerId: defaults?.producerId ?? "",
       startWorkingDate: defaults?.startWorkingDate ?? new Date().toISOString().slice(0, 10),
+      policyDate: defaults?.policyDate ?? "",
       rfqType: defaults?.rfqType ?? "New",
       cob: defaults?.cob ?? "General",
       bor: defaults?.bor ?? false,
@@ -144,6 +146,11 @@ export function LeadFormDialog({ open, onOpenChange, defaults, onSubmit, isPendi
             <Label htmlFor="startWorkingDate">{t("startDate")}</Label>
             <Input id="startWorkingDate" type="date" {...form.register("startWorkingDate")} />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="policyDate">{t("policyDate")}</Label>
+            <Input id="policyDate" type="date" {...form.register("policyDate")} />
+          </div>
+          <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{t("policyDateHint")}</p>
           <div className="space-y-1.5">
             <Label htmlFor="rfqType">{t("rfqType")}</Label>
             <select id="rfqType" className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm" {...form.register("rfqType")}>

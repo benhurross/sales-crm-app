@@ -13,12 +13,14 @@ import {
   type DashboardLead,
 } from "../src/lib/dashboard";
 
+const START = "2025-03-15";
+
 function lead(overrides: Partial<DashboardLead> = {}): DashboardLead {
   return {
     id: 1,
     producerId: 1,
     prospectName: "Test Co",
-    startWorkingDate: "2025-03-15",
+    startWorkingDate: START,
     rfqType: "New",
     cob: "General",
     status: "Pending",
@@ -27,6 +29,8 @@ function lead(overrides: Partial<DashboardLead> = {}): DashboardLead {
     producerName: "Ali",
     producerCode: "J-1",
     ...overrides,
+    // production counts by policy date, which defaults to the start date
+    policyDate: overrides.policyDate ?? overrides.startWorkingDate ?? START,
   };
 }
 
@@ -128,6 +132,11 @@ describe("statusBreakdown", () => {
     const rows = statusBreakdown([lead({ startWorkingDate: "2025-03-15" }), lead({ startWorkingDate: "2025-01-02" })], monthOf);
     expect(rows.map((r) => r.name)).toEqual(["2025-01", "2025-03"]);
   });
+
+  it("puts production in the policy month, not the month work started", () => {
+    const renewal = lead({ startWorkingDate: "2026-11-05", policyDate: "2027-01-15" });
+    expect(monthOf(renewal)).toBe("2027-01");
+  });
 });
 
 describe("pipelineAging", () => {
@@ -190,6 +199,8 @@ describe("paceStatus and yearElapsed", () => {
   it("compares achievement with the share of the year gone", () => {
     expect(yearElapsed(new Date(2026, 0, 1))).toBe(0);
     expect(yearElapsed(new Date(2026, 6, 2, 12))).toBeCloseTo(0.5, 2);
+    expect(yearElapsed(new Date(2026, 6, 2, 12), 2025)).toBe(1);
+    expect(yearElapsed(new Date(2026, 6, 2, 12), 2027)).toBe(0);
     expect(paceStatus(0.6, 0.5)).toEqual({ label: "On pace", tone: "good" });
     expect(paceStatus(0.3, 0.5).tone).toBe("warning");
     expect(paceStatus(0.1, 0.5).tone).toBe("critical");

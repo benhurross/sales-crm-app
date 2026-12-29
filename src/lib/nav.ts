@@ -2,6 +2,7 @@ import {
   BarChart3,
   FileText,
   LayoutDashboard,
+  RefreshCw,
   Settings,
   Target,
   UserCog,
@@ -23,6 +24,7 @@ export interface NavGroup {
 const MAIN: NavItem[] = [
   { key: "dashboard", href: "/", icon: LayoutDashboard },
   { key: "leads", href: "/leads", icon: FileText },
+  { key: "renewals", href: "/renewals", icon: RefreshCw },
   { key: "targets", href: "/targets", icon: Target },
   { key: "reports", href: "/reports", icon: BarChart3 },
   { key: "prospects", href: "/prospects", icon: Users },

@@ -6,7 +6,6 @@ export interface ProducerRecord {
   name: string;
   email: string | null;
   userId: string | null;
-  annualTarget: string;
   records: number; // leads + prospects
 }
 

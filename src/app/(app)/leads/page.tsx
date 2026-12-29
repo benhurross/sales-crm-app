@@ -23,6 +23,7 @@ interface Lead {
   producerId: number;
   prospectName: string;
   startWorkingDate: string;
+  policyDate: string;
   rfqType: "New" | "Renewal";
   cob: "General" | "Medical" | "Motor";
   bor: boolean;
@@ -180,6 +181,7 @@ export default function LeadsPage() {
       { id: "producer", header: t("colProducer"), accessorFn: (row) => row.producerName, size: 160 },
       { accessorKey: "prospectName", header: t("colProspect") },
       { accessorKey: "startWorkingDate", header: t("colDate"), size: 150, meta: { filter: "month" }, cell: ({ getValue }) => date(getValue()) },
+      { accessorKey: "policyDate", header: t("colPolicyDate"), size: 130, meta: { filter: "month" }, cell: ({ getValue }) => date(getValue()) },
       { accessorKey: "rfqType", header: t("colRfq"), size: 110, meta: { filterLabel: (v) => tRfq(v) }, cell: ({ getValue }) => tRfq(getValue() as string) },
       { accessorKey: "cob", header: t("colCob"), size: 100, meta: { filterLabel: (v) => tCob(v) }, cell: ({ getValue }) => tCob(getValue() as string) },
       { accessorKey: "bor", header: t("colBor"), size: 80, meta: { filterLabel: yesNo }, cell: ({ getValue }) => check(getValue()) },
@@ -255,6 +257,7 @@ export default function LeadsPage() {
         prospectClientId: editingLead.prospectClientId ? String(editingLead.prospectClientId) : undefined,
         producerId: String(editingLead.producerId),
         startWorkingDate: editingLead.startWorkingDate,
+        policyDate: editingLead.policyDate,
         rfqType: editingLead.rfqType,
         cob: editingLead.cob,
         bor: editingLead.bor,

@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/leads/[i
   if (!(await canAccessLead(session.user.id, session.user.role, numId)))
     return apiError(request, "forbidden", 403);
 
-  const { commission, currentInsurerId, borTimestamp, quoteTimestamp, comments, prospectClientId, ...rest } = await request.json();
+  const { commission, currentInsurerId, borTimestamp, quoteTimestamp, comments, prospectClientId, policyDate, ...rest } = await request.json();
 
   const [existing] = await db
     .select({ prospectClientId: schema.lead.prospectClientId, status: schema.lead.status })
@@ -63,6 +63,7 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/leads/[i
     .update(schema.lead)
     .set({
       ...rest,
+      ...(policyDate !== undefined && { policyDate: policyDate || rest.startWorkingDate }),
       commission: commission || null,
       currentInsurerId: currentInsurerId || null,
       borTimestamp: borTimestamp || null,

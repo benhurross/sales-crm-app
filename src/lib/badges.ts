@@ -14,6 +14,8 @@ export interface SecuredWin {
   premium: number;
   /** null for wins secured before the date was recorded. */
   securedAt: Date | null;
+  /** The policy year the win counts in. */
+  year?: number;
 }
 
 export const BADGE_ORDER: BadgeKey[] = ["targetReached", "dealOfQuarter", "fiveDealMonth", "hatTrick", "firstWin"];
@@ -39,10 +41,10 @@ function countBy<T>(items: T[], key: (item: T) => string | number): Map<string |
  * - First Win: any secured lead.
  * - Hat-trick: three wins in one Monday-to-Sunday week.
  * - Five-Deal Month: five wins in one calendar month.
- * - Target Reached: secured premium at or above the annual target.
+ * - Target Reached: secured premium in `year` at or above that year's target.
  * - Deal of the Quarter: the team's biggest single win in a quarter (one badge per quarter).
  */
-export function producerBadges(wins: SecuredWin[], annualTargets: Map<number, number>): Map<number, Badge[]> {
+export function producerBadges(wins: SecuredWin[], annualTargets: Map<number, number>, year?: number): Map<number, Badge[]> {
   const result = new Map<number, Badge[]>();
   const add = (producerId: number, badge: Badge) => result.set(producerId, [...(result.get(producerId) ?? []), badge]);
 
@@ -50,7 +52,8 @@ export function producerBadges(wins: SecuredWin[], annualTargets: Map<number, nu
   for (const [producerId, list] of byProducer) {
     const dated = list.filter((w) => w.securedAt) as (SecuredWin & { securedAt: Date })[];
     const target = annualTargets.get(producerId) ?? 0;
-    if (target > 0 && list.reduce((s, w) => s + w.premium, 0) >= target) add(producerId, { key: "targetReached" });
+    const inYear = list.filter((w) => w.year === year);
+    if (target > 0 && inYear.reduce((s, w) => s + w.premium, 0) >= target) add(producerId, { key: "targetReached" });
     if ([...countBy(dated, (w) => monthKey(w.securedAt)).values()].some((n) => n >= 5)) add(producerId, { key: "fiveDealMonth" });
     if ([...countBy(dated, (w) => weekStart(w.securedAt)).values()].some((n) => n >= 3)) add(producerId, { key: "hatTrick" });
     add(producerId, { key: "firstWin" });

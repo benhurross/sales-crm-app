@@ -192,8 +192,8 @@ export async function buildDashboardHtml(data: DashboardData, filters: Dashboard
   const leads = data.leads.filter(
     (l) =>
       (!filters.producerId || l.producerId === filters.producerId) &&
-      (!filters.from || l.startWorkingDate >= filters.from) &&
-      (!filters.to || l.startWorkingDate <= filters.to) &&
+      (!filters.from || l.policyDate >= filters.from) &&
+      (!filters.to || l.policyDate <= filters.to) &&
       (!filters.status || l.status === filters.status),
   );
   const producers = data.producers.filter((p) => !filters.producerId || p.id === filters.producerId);
@@ -202,16 +202,17 @@ export async function buildDashboardHtml(data: DashboardData, filters: Dashboard
     .reduce((t, p) => ({ total: t.total + p.total, converted: t.converted + p.converted, premiums: t.premiums + p.premiums }), { total: 0, converted: 0, premiums: 0 });
 
   const k = computeKpis(leads);
-  const target = teamTarget(producers, today.getFullYear());
+  const year = filters.year ?? today.getFullYear();
+  const target = teamTarget(producers, year);
   const achievement = target > 0 ? k.securedPremium / target : 0;
-  const pace = yearElapsed(today);
+  const pace = yearElapsed(today, year);
   const status = paceStatus(achievement, pace);
   const conversion = prospects.total > 0 ? prospects.converted / prospects.total : 0;
   const monthly = statusBreakdown(leads, monthOf);
   const cob = statusBreakdown(leads, (l) => l.cob);
   const aging = pipelineAging(leads, today);
   const volume = monthlyVolume(leads);
-  const board = producerLeaderboard(leads, producers, today.getFullYear());
+  const board = producerLeaderboard(leads, producers, year);
 
   const kpi = (label: string, value: string, note: string, progress?: number) =>
     `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div>${

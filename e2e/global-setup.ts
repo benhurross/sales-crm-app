@@ -64,25 +64,39 @@ export default async function globalSetup() {
 
   // Seed producers linked to users
   await db.execute(sql`
-    INSERT INTO producer (code, name, employment_status, region, annual_target, user_id) VALUES
-    ('J-1', 'Test Salesman 1', 'Active', 'Jeddah', '1000000', ${userMap["salesman1@test.com"]}),
-    ('R-1', 'Test Salesman 2', 'Active', 'Riyadh', '800000', ${userMap["salesman2@test.com"]}),
-    ('J-2', 'Team Lead', 'Active', 'Jeddah', '500000', NULL)
+    INSERT INTO producer (code, name, employment_status, region, user_id) VALUES
+    ('J-1', 'Test Salesman 1', 'Active', 'Jeddah', ${userMap["salesman1@test.com"]}),
+    ('R-1', 'Test Salesman 2', 'Active', 'Riyadh', ${userMap["salesman2@test.com"]}),
+    ('J-2', 'Team Lead', 'Active', 'Jeddah', NULL)
   `);
 
   // Get producer IDs
   const producers = await db.execute(sql`SELECT id, code FROM producer`);
   const producerMap = Object.fromEntries(producers.rows.map((p: Record<string, unknown>) => [p.code, p.id]));
 
+  // This year's targets, and leads with this year's policy dates
+  const year = new Date().getFullYear();
+  const d = (monthDay: string) => `${year}-${monthDay}`;
+  await db.execute(sql`
+    INSERT INTO producer_target (producer_id, year, annual_target) VALUES
+    (${producerMap["J-1"]}, ${year}, '1000000'),
+    (${producerMap["R-1"]}, ${year}, '800000'),
+    (${producerMap["J-2"]}, ${year}, '500000')
+  `);
+  // deals secured a year ago whose renewal is due in 20 days, one for each browser's run
+  const lastYear = new Date(Date.now() - (365 - 20) * 86_400_000).toISOString().slice(0, 10);
+
   // Seed test leads
   await db.execute(sql`
-    INSERT INTO lead (producer_id, prospect_name, start_working_date, rfq_type, cob, status, estimated_premium, city, bor, quoted) VALUES
-    (${producerMap["J-1"]}, 'Acme Corp', '2025-01-15', 'New', 'General', 'Secured', '500000', 'Jeddah', true, true),
-    (${producerMap["J-1"]}, 'Beta Industries', '2025-02-10', 'Renewal', 'Medical', 'Pending', '300000', 'Jeddah', false, true),
-    (${producerMap["J-1"]}, 'Gamma LLC', '2025-03-05', 'New', 'Motor', 'Lost', '150000', 'Riyadh', false, false),
-    (${producerMap["R-1"]}, 'Delta Corp', '2025-01-20', 'New', 'General', 'Secured', '400000', 'Riyadh', true, true),
-    (${producerMap["R-1"]}, 'Epsilon Ltd', '2025-04-01', 'Renewal', 'Medical', 'Pending', '250000', 'Riyadh', false, false),
-    (${producerMap["J-2"]}, 'Zeta Holdings', '2025-02-28', 'New', 'General', 'Secured', '600000', 'Jeddah', true, true)
+    INSERT INTO lead (producer_id, prospect_name, start_working_date, policy_date, rfq_type, cob, status, estimated_premium, city, bor, quoted) VALUES
+    (${producerMap["J-1"]}, 'Acme Corp', ${d("01-15")}, ${d("01-15")}, 'New', 'General', 'Secured', '500000', 'Jeddah', true, true),
+    (${producerMap["J-1"]}, 'Beta Industries', ${d("02-10")}, ${d("02-10")}, 'Renewal', 'Medical', 'Pending', '300000', 'Jeddah', false, true),
+    (${producerMap["J-1"]}, 'Gamma LLC', ${d("03-05")}, ${d("03-05")}, 'New', 'Motor', 'Lost', '150000', 'Riyadh', false, false),
+    (${producerMap["R-1"]}, 'Delta Corp', ${d("01-20")}, ${d("01-20")}, 'New', 'General', 'Secured', '400000', 'Riyadh', true, true),
+    (${producerMap["R-1"]}, 'Epsilon Ltd', ${d("04-01")}, ${d("04-01")}, 'Renewal', 'Medical', 'Pending', '250000', 'Riyadh', false, false),
+    (${producerMap["J-2"]}, 'Zeta Holdings', ${d("02-28")}, ${d("02-28")}, 'New', 'General', 'Secured', '600000', 'Jeddah', true, true),
+    (${producerMap["J-1"]}, 'Renewal Due chromium', ${lastYear}, ${lastYear}, 'New', 'Medical', 'Secured', '120000', 'Jeddah', true, true),
+    (${producerMap["J-1"]}, 'Renewal Due firefox', ${lastYear}, ${lastYear}, 'New', 'Medical', 'Secured', '120000', 'Jeddah', true, true)
   `);
 
   // Seed prospect clients

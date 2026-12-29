@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
   const body = await request.json();
   const {
-    producerId, prospectName, startWorkingDate, rfqType, cob,
+    producerId, prospectName, startWorkingDate, policyDate, rfqType, cob,
     bor, quoted, status, estimatedPremium, commission,
     currentInsurerId, city, borTimestamp, quoteTimestamp, comments,
     prospectClientId,
@@ -72,6 +72,7 @@ export async function POST(request: Request) {
       producerId: resolvedProducerId,
       prospectName,
       startWorkingDate,
+      policyDate: policyDate || startWorkingDate,
       rfqType,
       cob,
       bor: bor ?? false,

@@ -13,7 +13,6 @@ const producer = (p: Partial<ProducerRecord> & { id: number; name: string }): Pr
   code: `J-${p.id}`,
   email: null,
   userId: null,
-  annualTarget: "0",
   records: 0,
   ...p,
 });

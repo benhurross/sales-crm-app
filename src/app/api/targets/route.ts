@@ -3,11 +3,13 @@ import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
+import { leadInYear, targetFor, yearParam } from "@/server/years";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
   if (!session) return apiError(request, "unauthorized", 401);
 
+  const year = yearParam(request);
   const secured = db
     .select({
       producerId: schema.lead.producerId,
@@ -16,6 +18,7 @@ export async function GET(request: Request) {
       totalLeads: sql<number>`count(*)::int`.as("total_leads"),
     })
     .from(schema.lead)
+    .where(leadInYear(year))
     .groupBy(schema.lead.producerId)
     .as("secured");
 
@@ -27,7 +30,7 @@ export async function GET(request: Request) {
       region: schema.producer.region,
       employmentStatus: schema.producer.employmentStatus,
       leavingDate: schema.producer.leavingDate,
-      annualTarget: schema.producer.annualTarget,
+      annualTarget: targetFor(year),
       securedPremium: sql<string>`coalesce(${secured.securedPremium}, '0')`,
       securedCount: sql<number>`coalesce(${secured.securedCount}, 0)`,
       totalLeads: sql<number>`coalesce(${secured.totalLeads}, 0)`,

@@ -32,6 +32,12 @@ describe("producerBadges", () => {
     expect(keys(producerBadges(wins, new Map([[1, 0]])), 1)).not.toContain("targetReached");
   });
 
+  it("counts only that year's wins toward Target Reached", () => {
+    const wins = [{ ...win(1, 60_000, null), year: 2026 }, { ...win(1, 40_000, "2027-01-04"), year: 2027 }];
+    expect(keys(producerBadges(wins, new Map([[1, 50_000]]), 2027), 1)).not.toContain("targetReached");
+    expect(keys(producerBadges(wins, new Map([[1, 40_000]]), 2027), 1)).toContain("targetReached");
+  });
+
   it("gives Deal of the Quarter to the biggest single win in each quarter", () => {
     const badges = producerBadges(
       [win(1, 500, "2026-10-05"), win(2, 900, "2026-11-05"), win(1, 300, "2026-07-01"), win(2, 9_999, null)],

@@ -6,6 +6,8 @@ export interface Win {
   premium: number;
   /** null for wins secured before the date was recorded. */
   securedAt: Date | null;
+  /** The policy year the win counts in, for progress toward that year's target. */
+  year?: number;
 }
 
 /** A milestone as a message key plus its number, so each language can word it. */
@@ -30,9 +32,10 @@ const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a
 
 /**
  * Milestones reached by `win`, judged against the salesman's other wins that came before it.
+ * Target progress counts only wins in the same policy year, against `annualTarget` for that year.
  * Wins without a date count toward totals and personal bests but not toward monthly or weekly ones.
  */
-export function celebrationFor(win: Required<Win> & { securedAt: Date }, otherWins: Win[], annualTarget: number): Celebration {
+export function celebrationFor(win: Win & { securedAt: Date }, otherWins: Win[], annualTarget: number): Celebration {
   const earlier = otherWins.filter((w) => !w.securedAt || w.securedAt < win.securedAt);
   const milestones: Milestone[] = [];
 
@@ -45,7 +48,7 @@ export function celebrationFor(win: Required<Win> & { securedAt: Date }, otherWi
   if (earlier.length > 0 && win.premium > best) milestones.push({ key: "personalBest" });
 
   if (annualTarget > 0) {
-    const before = earlier.reduce((s, w) => s + w.premium, 0) / annualTarget;
+    const before = earlier.filter((w) => w.year === win.year).reduce((s, w) => s + w.premium, 0) / annualTarget;
     const after = before + win.premium / annualTarget;
     const crossed = TARGET_STEPS.filter((step) => before * 100 < step && after * 100 >= step).pop();
     if (crossed === 100) milestones.push({ key: "targetReached" });

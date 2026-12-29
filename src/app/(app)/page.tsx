@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
@@ -21,6 +21,7 @@ import { useCurrentUser } from "@/components/app-shell/current-user";
 import { BadgeIcons, useHighlights, WinOfTheWeek } from "@/components/celebration/badges";
 import { RecentWins } from "@/components/celebration/recent-wins";
 import { PageHeader } from "@/components/page-header";
+import { useYear, YearSelect } from "@/components/year-select";
 import { Progress } from "@/components/ui/progress";
 import { intlLocale } from "@/i18n/config";
 import { formatAmount, formatCompact, formatPercent, RIYAL } from "@/lib/format";
@@ -69,9 +70,11 @@ export default function DashboardPage() {
   const monthLabel = useMonthLabel();
   const { data: highlights } = useHighlights();
 
+  const [year, setYear] = useYear();
   const { data, isLoading } = useQuery<DashboardData>({
-    queryKey: ["dashboard"],
-    queryFn: () => fetch("/api/dashboard").then((r) => r.json()),
+    queryKey: ["dashboard", year],
+    queryFn: () => fetch(`/api/dashboard?year=${year}`).then((r) => r.json()),
+    placeholderData: keepPreviousData,
   });
 
   const [producerFilter, setProducerFilter] = useState("");
@@ -82,8 +85,8 @@ export default function DashboardPage() {
     if (!data) return [];
     let leads = data.leads;
     if (producerFilter) leads = leads.filter((l) => l.producerId === Number(producerFilter));
-    if (dateFrom) leads = leads.filter((l) => l.startWorkingDate >= dateFrom);
-    if (dateTo) leads = leads.filter((l) => l.startWorkingDate <= dateTo);
+    if (dateFrom) leads = leads.filter((l) => l.policyDate >= dateFrom);
+    if (dateTo) leads = leads.filter((l) => l.policyDate <= dateTo);
     return leads;
   }, [data, producerFilter, dateFrom, dateTo]);
 
@@ -103,11 +106,11 @@ export default function DashboardPage() {
   const [today] = useState(() => new Date());
   const annualTarget = useMemo(
     () =>
-      teamTarget((data?.producers ?? []).filter((p) => !producerFilter || p.id === Number(producerFilter)), today.getFullYear()),
-    [data, producerFilter, today],
+      teamTarget((data?.producers ?? []).filter((p) => !producerFilter || p.id === Number(producerFilter)), year),
+    [data, producerFilter, year],
   );
   const targetAchievement = annualTarget > 0 ? kpis.securedPremium / annualTarget : 0;
-  const yearPace = yearElapsed(today);
+  const yearPace = yearElapsed(today, year);
   const pace = paceStatus(targetAchievement, yearPace);
 
   const funnel = [
@@ -123,8 +126,8 @@ export default function DashboardPage() {
   const aging = useMemo(() => pipelineAging(filtered, today), [filtered, today]);
   const volume = useMemo(() => monthlyVolume(filtered), [filtered]);
   const leaderboard = useMemo(
-    () => producerLeaderboard(filtered, (data?.producers ?? []).filter((p) => !producerFilter || p.id === Number(producerFilter)), today.getFullYear()),
-    [data, filtered, producerFilter, today],
+    () => producerLeaderboard(filtered, (data?.producers ?? []).filter((p) => !producerFilter || p.id === Number(producerFilter)), year),
+    [data, filtered, producerFilter, year],
   );
 
   if (isLoading) {
@@ -141,8 +144,9 @@ export default function DashboardPage() {
       <PageHeader title={t("title")} description={t("description")} />
 
       {/* Filters */}
-      {!isSalesman && (
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <YearSelect value={year} onChange={setYear} />
+        {!isSalesman && (<>
           <select
             className="h-9 rounded-md border border-input bg-popover px-3 text-sm"
             value={producerFilter}
@@ -176,8 +180,8 @@ export default function DashboardPage() {
               {tc("clearFilters")}
             </button>
           )}
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* KPI tiles: pipeline volume, then performance */}
       <div className="@container">

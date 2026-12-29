@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LegacyColumnDef } from "@tanstack/react-table/legacy";
 import { Medal, Pencil, Save, Trophy, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useCurrentUser } from "@/components/app-shell/current-user";
 import { DataTable } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
+import { useYear, YearSelect } from "@/components/year-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -23,9 +24,6 @@ import {
   type ProducerTarget,
 } from "@/lib/targets";
 
-// targets and achievement are for the current calendar year
-const YEAR = new Date().getFullYear();
-
 export default function TargetsPage() {
   const user = useCurrentUser();
   const canEdit = hasRole(user.role, "manager");
@@ -33,9 +31,12 @@ export default function TargetsPage() {
   const t = useTranslations("targets");
   const tc = useTranslations("common");
 
+  // targets and achievement for one calendar year, by policy date
+  const [year, setYear] = useYear();
   const { data: targets = [], isLoading } = useQuery<ProducerTarget[]>({
-    queryKey: ["targets"],
-    queryFn: () => fetch("/api/targets").then((r) => r.json()),
+    queryKey: ["targets", year],
+    queryFn: () => fetch(`/api/targets?year=${year}`).then((r) => r.json()),
+    placeholderData: keepPreviousData,
   });
 
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -46,7 +47,7 @@ export default function TargetsPage() {
       const res = await fetch(`/api/targets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ annualTarget }),
+        body: JSON.stringify({ year, annualTarget }),
       });
       if (!res.ok) throw new Error(tc("failed"));
       return res.json();
@@ -117,11 +118,11 @@ export default function TargetsPage() {
       {
         id: "achievement",
         header: t("colAchievement"),
-        accessorFn: (row) => achievementPct(row.securedPremium, yearTarget(row, YEAR)),
+        accessorFn: (row) => achievementPct(row.securedPremium, yearTarget(row, year)),
         meta: { filter: "range" },
         size: 180,
         cell: ({ row }) => {
-          const pct = achievementPct(row.original.securedPremium, yearTarget(row.original, YEAR));
+          const pct = achievementPct(row.original.securedPremium, yearTarget(row.original, year));
           const capped = Math.min(pct, 100);
           return (
             <div className="flex items-center gap-2">
@@ -135,8 +136,8 @@ export default function TargetsPage() {
           );
         },
         sortingFn: (a: { original: ProducerTarget }, b: { original: ProducerTarget }) =>
-          achievementPct(a.original.securedPremium, yearTarget(a.original, YEAR)) -
-          achievementPct(b.original.securedPremium, yearTarget(b.original, YEAR)),
+          achievementPct(a.original.securedPremium, yearTarget(a.original, year)) -
+          achievementPct(b.original.securedPremium, yearTarget(b.original, year)),
       },
       ...(canEdit
         ? [
@@ -168,7 +169,7 @@ export default function TargetsPage() {
           ]
         : []),
     ],
-    [canEdit, editingId, editAnnual, saveEdit, t, tc],
+    [canEdit, editingId, editAnnual, saveEdit, t, tc, year],
   );
 
   const leaderboard = useMemo(() => rankBySecured(targets).slice(0, 10), [targets]);
@@ -176,6 +177,7 @@ export default function TargetsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
+      <YearSelect value={year} onChange={(y) => { setYear(y); setEditingId(null); }} />
 
       {isLoading ? (
         <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground shadow-glass glass-sheen">{tc("loading")}</div>
@@ -191,7 +193,7 @@ export default function TargetsPage() {
               </h2>
               <div className="space-y-3">
                 {leaderboard.map((p, i) => {
-                  const pct = achievementPct(p.securedPremium, yearTarget(p, YEAR));
+                  const pct = achievementPct(p.securedPremium, yearTarget(p, year));
                   return (
                     <div key={p.id} className="flex items-center gap-3">
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-sm">

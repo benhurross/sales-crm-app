@@ -18,7 +18,8 @@
     "selectProducer": "Select a producer",
     "toDate": "To date",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "year": "Year"
   },
   "nav": {
     "main": "Main",
@@ -30,7 +31,8 @@
     "prospects": "Prospects",
     "salesmen": "Salesmen",
     "settings": "Settings",
-    "toggleSidebar": "Toggle sidebar"
+    "toggleSidebar": "Toggle sidebar",
+    "renewals": "Renewals"
   },
   "theme": {
     "toggle": "Toggle theme",
@@ -229,7 +231,8 @@
     "colBorDate": "BOR Date",
     "colQuoteDate": "Quote Date",
     "colComments": "Comments",
-    "selectAll": "Select all rows"
+    "selectAll": "Select all rows",
+    "colPolicyDate": "Policy Date"
   },
   "leadForm": {
     "prospectName": "Prospect Name",
@@ -249,7 +252,9 @@
     "quoted": "Quoted",
     "borDate": "BOR Date",
     "quoteDate": "Quote Date",
-    "comments": "Comments"
+    "comments": "Comments",
+    "policyDate": "Policy Date",
+    "policyDateHint": "Policy start or renewal date. The premium counts in this month's production; leave blank to use the start date."
   },
   "prospects": {
     "title": "Prospects",
@@ -397,7 +402,8 @@
     "insurerInUse": "This insurance company is used by leads and cannot be deleted.",
     "cannotDeleteSelf": "You cannot delete your own account.",
     "producerHasRecords": "Cannot delete: this salesman still has {leads} leads and {prospects} prospects. Reassign them first.",
-    "pdfFailed": "PDF export failed: {reason}"
+    "pdfFailed": "PDF export failed: {reason}",
+    "alreadyStarted": "Work on this renewal has already started."
   },
   "export": {
     "company": "AP Plus Insurance Brokerage",
@@ -423,7 +429,8 @@
     "insightWinRate": "Win rate on decided leads is {rate} ({won} won, {lost} lost), with an average secured deal of {deal}.",
     "insightTopProducer": "Top producer by secured premium: {name} with {amount} ({achievement} of target).",
     "insightCob": "{cob} is the largest class of business at {amount} in estimated premium.",
-    "insightConversion": "Only {rate} of {total, number} prospects have become leads."
+    "insightConversion": "Only {rate} of {total, number} prospects have become leads.",
+    "filterYear": "Year: {year}"
   },
   "email": {
     "subject": "Deal secured: {producer} won {client}",
@@ -484,5 +491,32 @@
     "noResults": "No results.",
     "rows": "{count, plural, one {# row} other {# rows}}",
     "rowsOf": "{shown, number} of {total, number} rows"
+  },
+  "renewals": {
+    "title": "Renewals",
+    "description": "Clients to work on now: renewals, win-backs and prospects due within the next {days} days",
+    "due": "Due",
+    "dueSub": "{amount} last premium",
+    "overdue": "Overdue",
+    "overdueSub": "Due date passed, not started",
+    "retention": "Retention",
+    "retentionSub": "Renewals secured out of decided, {year}",
+    "colDue": "Due Date",
+    "colClient": "Client",
+    "colType": "Type",
+    "colCob": "Line",
+    "colProducer": "Salesman",
+    "colInsurer": "Current Insurer",
+    "colPremium": "Last Premium",
+    "inDays": "in {days, plural, one {# day} other {# days}}",
+    "overdueBy": "{days, plural, one {# day} other {# days}} overdue",
+    "start": "Start",
+    "started": "Lead created for {client}",
+    "openLeads": "Open leads",
+    "kind": {
+      "renewal": "Renewal",
+      "winBack": "Win-back",
+      "prospect": "Prospect"
+    }
   }
 }

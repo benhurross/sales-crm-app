@@ -1,13 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
+import { leadInYear, targetFor, yearParam } from "@/server/years";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
   if (!session) return apiError(request, "unauthorized", 401);
 
+  const year = yearParam(request);
   let producerFilter: number | undefined;
   if (session.user.role === "salesman") {
     const [myProducer] = await db
@@ -27,21 +29,19 @@ export async function GET(request: Request) {
       status: schema.lead.status,
       estimatedPremium: schema.lead.estimatedPremium,
       bor: schema.lead.bor,
-      startWorkingDate: schema.lead.startWorkingDate,
+      policyDate: schema.lead.policyDate,
     })
     .from(schema.lead)
     .leftJoin(schema.producer, eq(schema.lead.producerId, schema.producer.id));
 
-  const leads = producerFilter
-    ? await leadsQuery.where(eq(schema.lead.producerId, producerFilter))
-    : await leadsQuery;
+  const leads = await leadsQuery.where(and(leadInYear(year), producerFilter ? eq(schema.lead.producerId, producerFilter) : undefined));
 
   const producersQuery = db
     .select({
       id: schema.producer.id,
       code: schema.producer.code,
       name: schema.producer.name,
-      annualTarget: schema.producer.annualTarget,
+      annualTarget: targetFor(year),
     })
     .from(schema.producer)
     .orderBy(schema.producer.name);

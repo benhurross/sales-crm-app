@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { hasRole } from "@/lib/permissions";
 import { db } from "@/server/db";
@@ -13,15 +12,14 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/targets/
     return apiError(request, "forbidden", 403);
 
   const { id } = await ctx.params;
-  const { annualTarget } = await request.json();
+  const { year, annualTarget } = await request.json();
+  if (!Number.isInteger(year)) return apiError(request, "missingFields", 400);
 
+  const values = { producerId: Number(id), year, annualTarget: annualTarget || "0" };
   const [row] = await db
-    .update(schema.producer)
-    .set({
-      annualTarget: annualTarget ?? "0",
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.producer.id, Number(id)))
+    .insert(schema.producerTarget)
+    .values(values)
+    .onConflictDoUpdate({ target: [schema.producerTarget.producerId, schema.producerTarget.year], set: { annualTarget: values.annualTarget } })
     .returning();
 
   if (!row) return apiError(request, "notFound", 404);

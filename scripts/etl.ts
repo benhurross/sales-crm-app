@@ -19,6 +19,7 @@ import { sql } from "drizzle-orm";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
+import { FIRST_YEAR } from "@/lib/renewals";
 
 const ROOT = process.cwd();
 const MASTERSHEET = join(ROOT, "Sales Lead Mastersheet.xlsx");
@@ -380,11 +381,13 @@ for (const p of producerList) {
       employmentStatus: p.employment,
       region: p.region,
       title: p.title || null,
-      annualTarget: String(p.annualTarget),
       joinDate: p.joinDate,
       userId,
     })
     .returning({ id: schema.producer.id });
+  // the mastersheet's targets are for its own year
+  if (p.annualTarget > 0)
+    await db.insert(schema.producerTarget).values({ producerId: prod.id, year: FIRST_YEAR, annualTarget: String(p.annualTarget) });
 
   producerIdByName.set(p.name, prod.id);
 }
@@ -527,6 +530,7 @@ for (const l of allLeads) {
     producerId,
     prospectName: l.prospectName,
     startWorkingDate: l.startWorkingDate,
+    policyDate: l.startWorkingDate,
     rfqType: l.rfqType,
     cob: l.cob,
     bor: l.bor,

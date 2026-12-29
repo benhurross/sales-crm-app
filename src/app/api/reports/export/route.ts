@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { generateExcel } from "@/server/exports/excel";
@@ -10,6 +10,7 @@ import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
 import { localeFromRequest } from "@/i18n/server";
 import { exportLanguage } from "@/server/exports/letterhead";
+import { leadInYear, targetFor, yearParam } from "@/server/years";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
   const to = url.searchParams.get("to") ?? undefined;
   const producerParam = url.searchParams.get("producer") ?? undefined;
   const statusParam = url.searchParams.get("status") ?? undefined;
+  const year = yearParam(request);
   const lang = exportLanguage(localeFromRequest(request));
   const pdfResponse = async (generate: () => Promise<Buffer>, filename: string) => {
     try {
@@ -35,11 +37,11 @@ export async function GET(request: Request) {
   };
 
   if (type === "dashboard") {
-    const data = await loadDashboardData(session.user);
+    const data = await loadDashboardData(session.user, year);
     const producerId = producerParam ? Number(producerParam) : undefined;
     const producer = data.producers.find((p) => p.id === producerId)?.name;
     return pdfResponse(
-      () => generateDashboardPdf(data, { from, to, status: statusParam, producer, producerId }, lang),
+      () => generateDashboardPdf(data, { year, from, to, status: statusParam, producer, producerId }, lang),
       "sales-performance-report.pdf",
     );
   }
@@ -63,17 +65,15 @@ export async function GET(request: Request) {
       status: schema.lead.status,
       estimatedPremium: schema.lead.estimatedPremium,
       bor: schema.lead.bor,
-      startWorkingDate: schema.lead.startWorkingDate,
+      policyDate: schema.lead.policyDate,
     })
     .from(schema.lead)
     .leftJoin(schema.producer, eq(schema.lead.producerId, schema.producer.id));
 
-  let leads = producerFilter
-    ? await leadsQuery.where(eq(schema.lead.producerId, producerFilter))
-    : await leadsQuery;
+  let leads = await leadsQuery.where(and(leadInYear(year), producerFilter ? eq(schema.lead.producerId, producerFilter) : undefined));
 
-  if (from) leads = leads.filter((l) => l.startWorkingDate && l.startWorkingDate >= from);
-  if (to) leads = leads.filter((l) => l.startWorkingDate && l.startWorkingDate <= to);
+  if (from) leads = leads.filter((l) => l.policyDate >= from);
+  if (to) leads = leads.filter((l) => l.policyDate <= to);
   if (producerParam) leads = leads.filter((l) => l.producerId === Number(producerParam));
   if (statusParam) leads = leads.filter((l) => l.status === statusParam);
 
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
       id: schema.producer.id,
       code: schema.producer.code,
       name: schema.producer.name,
-      annualTarget: schema.producer.annualTarget,
+      annualTarget: targetFor(year),
     })
     .from(schema.producer)
     .orderBy(schema.producer.name);
@@ -97,7 +97,7 @@ export async function GET(request: Request) {
     ? producers.find((p) => p.id === Number(producerParam))?.name
     : undefined;
 
-  const filters = { from, to, producer: producerName, status: statusParam };
+  const filters = { year, from, to, producer: producerName, status: statusParam };
 
   if (type === "pdf") return pdfResponse(() => generatePdf(rows, summary, filters, lang), "sales-report.pdf");
 

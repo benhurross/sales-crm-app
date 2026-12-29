@@ -10,7 +10,7 @@
  *    on the producer (else a company email); the other accounts are deleted.
  * 3. Producers without an account are linked to the account with the same email or name.
  */
-import { count, eq, inArray } from "drizzle-orm";
+import { count, eq, inArray, sql } from "drizzle-orm";
 import { matchUser, planProducerMerges, planUserMerges, type ProducerRecord, type UserRecord } from "../src/lib/identity";
 import { db } from "../src/server/db";
 import * as schema from "../src/server/db/schema";
@@ -31,7 +31,6 @@ async function loadProducers(): Promise<ProducerRecord[]> {
     name: p.name,
     email: p.email,
     userId: p.userId,
-    annualTarget: p.annualTarget,
     records: records(p.id),
   }));
 }
@@ -47,15 +46,18 @@ await db.transaction(async (tx) => {
     await tx.update(schema.lead).set({ producerId: keep.id }).where(inArray(schema.lead.producerId, ids));
     await tx.update(schema.prospectClient).set({ producerId: keep.id }).where(inArray(schema.prospectClient.producerId, ids));
     const donor = remove.find((p) => p.userId) ?? remove[0];
-    const target = remove.find((p) => Number(p.annualTarget) > 0);
     await tx
       .update(schema.producer)
       .set({
         userId: keep.userId ?? donor.userId,
         email: keep.email ?? remove.find((p) => p.email)?.email ?? null,
-        ...(Number(keep.annualTarget) === 0 && target ? { annualTarget: target.annualTarget } : {}),
       })
       .where(eq(schema.producer.id, keep.id));
+    // keep the duplicates' targets for years the kept producer has none
+    await tx.execute(sql`
+      INSERT INTO producer_target (producer_id, year, annual_target)
+      SELECT ${keep.id}, year, annual_target FROM producer_target WHERE producer_id IN ${ids}
+      ON CONFLICT DO NOTHING`);
     await tx.delete(schema.producer).where(inArray(schema.producer.id, ids));
   }
 

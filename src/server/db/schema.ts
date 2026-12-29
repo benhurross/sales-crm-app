@@ -1,4 +1,4 @@
-import { boolean, date, integer, numeric, pgEnum, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, date, integer, numeric, pgEnum, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 
 const uuid = () => text().$defaultFn(() => crypto.randomUUID());
 
@@ -68,7 +68,6 @@ export const producer = pgTable("producer", {
   employmentStatus: employmentStatusEnum().notNull().default("Active"),
   region: text().notNull().default("Jeddah"),
   title: text(),
-  annualTarget: numeric({ precision: 15, scale: 2 }).notNull().default("0"),
   joinDate: date(),
   /** Last working day of a salesman who resigned or transferred: their target counts up to it. */
   leavingDate: date(),
@@ -76,6 +75,18 @@ export const producer = pgTable("producer", {
   createdAt: timestamp().notNull().defaultNow(),
   updatedAt: timestamp().notNull().defaultNow(),
 });
+
+/** A salesman's annual target for one calendar year. */
+export const producerTarget = pgTable(
+  "producer_target",
+  {
+    id: serial().primaryKey(),
+    producerId: integer().notNull().references(() => producer.id, { onDelete: "cascade" }),
+    year: integer().notNull(),
+    annualTarget: numeric({ precision: 15, scale: 2 }).notNull().default("0"),
+  },
+  (t) => [unique().on(t.producerId, t.year)],
+);
 
 export const insuranceCompany = pgTable("insurance_company", {
   id: serial().primaryKey(),
@@ -88,6 +99,10 @@ export const lead = pgTable("lead", {
   producerId: integer().notNull().references(() => producer.id),
   prospectName: text().notNull(),
   startWorkingDate: date().notNull(),
+  /** Policy start or renewal date: the month and year the lead's production counts in. */
+  policyDate: date().notNull(),
+  /** The earlier deal this lead renews or wins back. */
+  renewalOfId: integer().references((): AnyPgColumn => lead.id, { onDelete: "set null" }),
   rfqType: rfqTypeEnum().notNull(),
   cob: cobTypeEnum().notNull(),
   bor: boolean().notNull().default(false),

@@ -18,7 +18,8 @@
     "selectProducer": "اختر مندوبًا",
     "toDate": "إلى تاريخ",
     "yes": "نعم",
-    "no": "لا"
+    "no": "لا",
+    "year": "السنة"
   },
   "nav": {
     "main": "الرئيسية",
@@ -30,7 +31,8 @@
     "prospects": "العملاء المرتقبون",
     "salesmen": "مندوبو المبيعات",
     "settings": "الإعدادات",
-    "toggleSidebar": "إظهار أو إخفاء القائمة"
+    "toggleSidebar": "إظهار أو إخفاء القائمة",
+    "renewals": "التجديدات"
   },
   "theme": {
     "toggle": "تغيير المظهر",
@@ -229,7 +231,8 @@
     "colBorDate": "تاريخ خطاب التعيين",
     "colQuoteDate": "تاريخ التسعير",
     "colComments": "ملاحظات",
-    "selectAll": "تحديد كل الصفوف"
+    "selectAll": "تحديد كل الصفوف",
+    "colPolicyDate": "تاريخ الوثيقة"
   },
   "leadForm": {
     "prospectName": "اسم العميل",
@@ -249,7 +252,9 @@
     "quoted": "مُسعّرة",
     "borDate": "تاريخ خطاب التعيين",
     "quoteDate": "تاريخ التسعير",
-    "comments": "ملاحظات"
+    "comments": "ملاحظات",
+    "policyDate": "تاريخ الوثيقة",
+    "policyDateHint": "تاريخ بدء الوثيقة أو تجديدها. يُحتسب القسط في إنتاج هذا الشهر؛ اتركه فارغًا لاستخدام تاريخ البدء."
   },
   "prospects": {
     "title": "العملاء المرتقبون",
@@ -397,7 +402,8 @@
     "insurerInUse": "لا يمكن حذف شركة التأمين لأنها مرتبطة بفرص بيعية.",
     "cannotDeleteSelf": "لا يمكنك حذف حسابك.",
     "producerHasRecords": "لا يمكن الحذف: لدى هذا المندوب {leads} فرصة و{prospects} عميل مرتقب. انقلها إلى مندوب آخر أولًا.",
-    "pdfFailed": "تعذّر تصدير ملف PDF: {reason}"
+    "pdfFailed": "تعذّر تصدير ملف PDF: {reason}",
+    "alreadyStarted": "بدأ العمل على هذا التجديد بالفعل."
   },
   "export": {
     "company": "إيه بي بلس لوساطة التأمين",
@@ -423,7 +429,8 @@
     "insightWinRate": "نسبة الفوز في الفرص المحسومة {rate} ({won} رابحة، {lost} خاسرة)، بمتوسط صفقة مُبرمة قدره {deal}.",
     "insightTopProducer": "المندوب الأعلى في الأقساط المُبرمة: {name} بقيمة {amount} ({achievement} من الهدف).",
     "insightCob": "فئة {cob} هي الأكبر بأقساط تقديرية قدرها {amount}.",
-    "insightConversion": "تحوّل {rate} فقط من أصل {total, number} عميل مرتقب إلى فرص بيعية."
+    "insightConversion": "تحوّل {rate} فقط من أصل {total, number} عميل مرتقب إلى فرص بيعية.",
+    "filterYear": "السنة: {year}"
   },
   "email": {
     "subject": "صفقة مُبرمة: {producer} أبرم صفقة {client}",
@@ -484,5 +491,32 @@
     "noResults": "لا توجد نتائج.",
     "rows": "{count, plural, zero {لا سجلات} one {سجل واحد} two {سجلان} few {# سجلات} many {# سجلًا} other {# سجل}}",
     "rowsOf": "{shown, number} من {total, number} سجل"
+  },
+  "renewals": {
+    "title": "التجديدات",
+    "description": "العملاء الذين يجب العمل عليهم الآن: تجديدات واستعادة عملاء وعملاء مرتقبون مستحقون خلال {days} يومًا القادمة",
+    "due": "المستحق",
+    "dueSub": "{amount} آخر قسط",
+    "overdue": "متأخر",
+    "overdueSub": "تجاوز تاريخ الاستحقاق دون بدء",
+    "retention": "نسبة الاحتفاظ",
+    "retentionSub": "التجديدات المؤمّنة من المحسومة، {year}",
+    "colDue": "تاريخ الاستحقاق",
+    "colClient": "العميل",
+    "colType": "النوع",
+    "colCob": "فئة التأمين",
+    "colProducer": "المندوب",
+    "colInsurer": "شركة التأمين الحالية",
+    "colPremium": "آخر قسط",
+    "inDays": "بعد {days, plural, one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
+    "overdueBy": "متأخر {days, plural, one {يومًا واحدًا} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
+    "start": "ابدأ",
+    "started": "تم إنشاء فرصة بيعية لـ {client}",
+    "openLeads": "فتح الفرص البيعية",
+    "kind": {
+      "renewal": "تجديد",
+      "winBack": "استعادة عميل",
+      "prospect": "عميل مرتقب"
+    }
   }
 }

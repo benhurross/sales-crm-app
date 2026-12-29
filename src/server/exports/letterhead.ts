@@ -5,6 +5,8 @@ import { direction, intlLocale, type Locale } from "@/i18n/config";
 import { translator, type Translate } from "@/i18n/server";
 
 export interface ReportFilters {
+  /** The policy year the report covers. */
+  year?: number;
   from?: string;
   to?: string;
   producer?: string;
@@ -27,6 +29,7 @@ export function esc(text: string): string {
 
 export function filterSummary(filters: ReportFilters, { t }: ExportLanguage): string {
   const parts: string[] = [];
+  if (filters.year) parts.push(t("export.filterYear", { year: String(filters.year) }));
   if (filters.from || filters.to)
     parts.push(t("export.filterDate", { from: filters.from ?? t("export.start"), to: filters.to ?? t("export.present") }));
   if (filters.producer) parts.push(t("export.filterProducer", { name: filters.producer }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { LegacyColumnDef } from "@tanstack/react-table/legacy";
 import { Calendar, FileBarChart, FileSpreadsheet, FileText, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useCurrentUser } from "@/components/app-shell/current-user";
 import { DataTable } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
+import { useYear, YearSelect } from "@/components/year-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatAmount } from "@/lib/format";
@@ -16,7 +17,7 @@ import { hasRole } from "@/lib/permissions";
 import { buildProducerReport, summarizeReport, type ProducerReportRow, type ReportLead } from "@/lib/reports";
 
 interface ApiLead extends ReportLead {
-  startWorkingDate: string | null;
+  policyDate: string;
 }
 
 interface ApiProducer {
@@ -40,6 +41,7 @@ export default function ReportsPage() {
   const tc = useTranslations("common");
   const ts = useTranslations("status");
 
+  const [year, setYear] = useYear();
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [producerFilter, setProducerFilter] = useState("");
@@ -48,8 +50,9 @@ export default function ReportsPage() {
   const [exporting, setExporting] = useState<ExportType | null>(null);
 
   const { data, isLoading } = useQuery<{ leads: ApiLead[]; producers: ApiProducer[] }>({
-    queryKey: ["reports"],
-    queryFn: () => fetch("/api/reports").then((r) => r.json()),
+    queryKey: ["reports", year],
+    queryFn: () => fetch(`/api/reports?year=${year}`).then((r) => r.json()),
+    placeholderData: keepPreviousData,
   });
 
   const leads = useMemo(() => data?.leads ?? [], [data]);
@@ -57,8 +60,8 @@ export default function ReportsPage() {
 
   const filteredLeads = useMemo(() => {
     let result = leads;
-    if (dateFrom) result = result.filter((l) => l.startWorkingDate && l.startWorkingDate >= dateFrom);
-    if (dateTo) result = result.filter((l) => l.startWorkingDate && l.startWorkingDate <= dateTo);
+    if (dateFrom) result = result.filter((l) => l.policyDate >= dateFrom);
+    if (dateTo) result = result.filter((l) => l.policyDate <= dateTo);
     if (producerFilter) result = result.filter((l) => l.producerId === Number(producerFilter));
     if (statusFilter) result = result.filter((l) => l.status === statusFilter);
     return result;
@@ -82,7 +85,7 @@ export default function ReportsPage() {
   async function handleExport(type: ExportType) {
     setExporting(type);
     try {
-      const params = new URLSearchParams({ type });
+      const params = new URLSearchParams({ type, year: String(year) });
       if (dateFrom) params.set("from", dateFrom);
       if (dateTo) params.set("to", dateTo);
       if (producerFilter) params.set("producer", producerFilter);
@@ -241,6 +244,7 @@ export default function ReportsPage() {
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
+        <YearSelect value={year} onChange={setYear} />
         <div className="relative">
           <Search className="absolute start-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input

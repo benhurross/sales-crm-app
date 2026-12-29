@@ -9,12 +9,14 @@ import { generateExcel } from "@/server/exports/excel";
 import { esc, exportLanguage, filterSummary } from "@/server/exports/letterhead";
 import { buildProducerHtml } from "@/server/exports/pdf";
 
+const START = "2026-03-10";
+
 function lead(overrides: Partial<DashboardLead>): DashboardLead {
   return {
     id: 1,
     producerId: 1,
     prospectName: "Client",
-    startWorkingDate: "2026-03-10",
+    startWorkingDate: START,
     rfqType: "New",
     cob: "Medical",
     status: "Pending",
@@ -23,6 +25,8 @@ function lead(overrides: Partial<DashboardLead>): DashboardLead {
     producerName: "Alice",
     producerCode: "J-101",
     ...overrides,
+    // production counts by policy date, which defaults to the start date
+    policyDate: overrides.policyDate ?? overrides.startWorkingDate ?? START,
   };
 }
 

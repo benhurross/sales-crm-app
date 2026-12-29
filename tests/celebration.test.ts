@@ -49,6 +49,12 @@ describe("celebrationFor", () => {
     expect(none.milestones.some((m) => m.key.startsWith("target"))).toBe(false);
   });
 
+  it("counts only the same policy year's wins toward the target", () => {
+    const lastYear = [{ premium: 80_000, securedAt: null, year: 2026 }];
+    const c = celebrationFor({ premium: 30_000, securedAt: at("2027-01-10"), year: 2027 }, lastYear, 100_000);
+    expect(c.milestones).toContainEqual({ key: "targetPassed", value: 25 });
+  });
+
   it("counts wins in the same Monday-to-Sunday week", () => {
     const wins = [
       { premium: 1, securedAt: at("2026-11-16T09:00") }, // Monday

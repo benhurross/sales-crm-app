@@ -28,7 +28,6 @@ interface Producer {
   employmentStatus: string;
   region: string;
   title: string | null;
-  annualTarget: string;
   joinDate: string | null;
   leavingDate: string | null;
 }

@@ -248,6 +248,17 @@ Client pipeline tracking:
 
 **Success criteria:** All quality gates pass; the MVP is usable end-to-end with real data; dev server is running.
 
+### Phase 12 -- Yearly targets and the renewal cycle
+Production counts in the month a policy starts or renews; salesmen start work 60 days earlier.
+- [x] `lead.policyDate` (policy start or renewal date) decides a lead's production month and year; existing leads take their start working date
+- [x] `producer_target` holds one annual target per salesman per year; the mastersheet targets became 2026's
+- [x] Year selector on Dashboard, Targets and Reports (and their exports); the monthly charts follow the policy date
+- [x] Target badges and celebrations count only the same year's wins
+- [x] Renewals page: secured deals to renew and lost deals to win back a year after their policy date, and prospects before their renewal month, each from 60 days before it is due; Start creates the Pending lead with the due date as its policy date, linked by `lead.renewalOfId`
+- [x] Renewal retention: secured out of decided renewals this year
+
+**Success criteria:** unit tests for due dates, the 60-day window, prospect months and retention; e2e test starting a renewal and switching year; all quality gates pass.
+
 ---
 
 ## File structure

@@ -1,7 +1,8 @@
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import type { DashboardLead } from "@/lib/dashboard";
+import { leadInYear, targetFor } from "@/server/years";
 
 export interface DashboardData {
   leads: DashboardLead[];
@@ -9,8 +10,11 @@ export interface DashboardData {
   prospects: { producerId: number; total: number; converted: number; premiums: number }[];
 }
 
-/** Leads, producers and prospect counts a user may see: everything for managers, their own for salesmen. */
-export async function loadDashboardData(user: { id: string; role?: string | null }): Promise<DashboardData> {
+/**
+ * Leads with a policy date in `year`, producers with that year's targets, and prospect counts:
+ * everything for managers, their own for salesmen.
+ */
+export async function loadDashboardData(user: { id: string; role?: string | null }, year: number): Promise<DashboardData> {
   let producerFilter: number | undefined;
   if (user.role === "salesman") {
     const [myProducer] = await db
@@ -28,6 +32,7 @@ export async function loadDashboardData(user: { id: string; role?: string | null
       producerId: schema.lead.producerId,
       prospectName: schema.lead.prospectName,
       startWorkingDate: schema.lead.startWorkingDate,
+      policyDate: schema.lead.policyDate,
       rfqType: schema.lead.rfqType,
       cob: schema.lead.cob,
       status: schema.lead.status,
@@ -48,7 +53,7 @@ export async function loadDashboardData(user: { id: string; role?: string | null
       id: schema.producer.id,
       code: schema.producer.code,
       name: schema.producer.name,
-      annualTarget: schema.producer.annualTarget,
+      annualTarget: targetFor(year),
       employmentStatus: schema.producer.employmentStatus,
       leavingDate: schema.producer.leavingDate,
     })
@@ -66,7 +71,7 @@ export async function loadDashboardData(user: { id: string; role?: string | null
     .groupBy(schema.prospectClient.producerId);
 
   const [leads, producers, prospects] = await Promise.all([
-    producerFilter ? leadsQuery.where(eq(schema.lead.producerId, producerFilter)) : leadsQuery,
+    leadsQuery.where(and(leadInYear(year), producerFilter ? eq(schema.lead.producerId, producerFilter) : undefined)),
     producerFilter ? producersQuery.where(eq(schema.producer.id, producerFilter)) : producersQuery,
     producerFilter ? prospectsQuery.where(eq(schema.prospectClient.producerId, producerFilter)) : prospectsQuery,
   ]);
