@@ -69,9 +69,9 @@ describe("rendering", () => {
     await expect(renderDeck({ outline, language: "en", photos, website: "https://example.com", city: "Jeddah", date: new Date() })).rejects.toThrow(/photo99/);
   });
 
-  it("builds the Company Profile without a client part", async () => {
+  it("builds the story-first Company Profile: cover, thirteen story slides and the closing slide", async () => {
     const file = await renderProfile({ language: "ar", city: "جدة", date: new Date() });
-    expect(await slideCount(file)).toBe(7);
+    expect(await slideCount(file)).toBe(15);
   }, 30_000);
 });
 

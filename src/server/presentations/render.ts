@@ -123,9 +123,9 @@ async function photo(ctx: Ctx, slide: PptSlide, id: string, b: Box, creditColor 
   text(ctx, slide, `${ctx.copy.photo}: ${ref.credit}`, { x: b.x, y: b.y + b.h + 0.04, w: b.w, h: 0.2, size: 6.5, color: creditColor, align: "right" });
 }
 
-function header(ctx: Ctx, slide: PptSlide, theme: Theme, kicker: string, title: string) {
+function header(ctx: Ctx, slide: PptSlide, theme: Theme, kicker: string, title: string, size = 23) {
   text(ctx, slide, kicker, { x: M, y: 0.38, w: CW, h: 0.25, size: 10, bold: true, color: theme.accent, face: "head" });
-  text(ctx, slide, title, { x: M, y: 0.66, w: CW - 1.2, h: 0.95, size: 23, bold: true, face: "head", spacing: 1.0 });
+  text(ctx, slide, title, { x: M, y: 0.66, w: CW - 1.2, h: 0.95, size, bold: true, face: "head", spacing: 1.0 });
 }
 
 async function footer(ctx: Ctx, slide: PptSlide, theme: Theme, source?: string) {
@@ -163,17 +163,55 @@ function callout(ctx: Ctx, slide: PptSlide, theme: Theme, b: Box, label: string,
   text(ctx, slide, [{ text: `${label}: `, options: { bold: true, color: theme.primary } }, { text: body }], { x: b.x + 0.25, y: b.y, w: b.w - 0.5, h: b.h, size: 11, valign: "middle" });
 }
 
-// ---------- cover, introduction and closing ----------
+// ---------- the AP Plus story: cover, company slides and closing ----------
+
+const NAVY = AP_THEME.dark;
+const BLUE = AP_THEME.primary;
+const SKY = "8DB8FF";
+const SOFT = "C9D6EC";
+
+/** The repeated motif: an icon in a filled circle. */
+async function circleIcon(ctx: Ctx, slide: PptSlide, name: string, x: number, y: number, size: number, bg: string, fg: string) {
+  slide.addShape(ctx.pres.ShapeType.ellipse, { x: mx(ctx, x, size), y, w: size, h: size, fill: { color: bg }, line: { type: "none" } });
+  const s = size * 0.52;
+  await iconAt(ctx, slide, name, fg, x + (size - s) / 2, y + (size - s) / 2, s);
+}
+
+/** A navy slide with the faint AP Plus shield in the far corner. */
+async function darkSlide(ctx: Ctx) {
+  const slide = ctx.pres.addSlide();
+  slide.background = { color: NAVY };
+  const h = 5.6;
+  image(ctx, slide, await apMark(), { x: W - 4.3, y: H - h + 0.6, w: h * (110.3 / 126.2), h });
+  return slide;
+}
+
+function darkHeader(ctx: Ctx, slide: PptSlide, kicker: string, title: string) {
+  text(ctx, slide, kicker, { x: M, y: 0.38, w: CW, h: 0.25, size: 10, bold: true, color: SKY, face: "head" });
+  text(ctx, slide, title, { x: M, y: 0.66, w: CW - 1.2, h: 0.95, size: 24, bold: true, color: "FFFFFF", face: "head", spacing: 1.0 });
+}
+
+async function darkFooter(ctx: Ctx, slide: PptSlide) {
+  ctx.page++;
+  text(ctx, slide, String(ctx.page), { x: M, y: 7.06, w: 0.3, h: 0.2, size: 7.5, bold: true, color: SKY });
+  text(ctx, slide, ctx.footerText, { x: M + 0.35, y: 7.06, w: 7, h: 0.2, size: 7, color: SOFT });
+  const ap = await apLogo("white");
+  const h = 0.34;
+  const w = (h * ap.width) / ap.height;
+  image(ctx, slide, ap, { x: W - M - w, y: 6.98, w, h });
+}
 
 async function cover(ctx: Ctx) {
   const { outline } = ctx;
   const { city, date } = ctx.base;
-  const slide = ctx.pres.addSlide();
-  slide.background = { color: ctx.client.dark };
+  const p = ctx.copy.profile;
+  let slide: PptSlide;
   if (outline) {
+    slide = ctx.pres.addSlide();
+    slide.background = { color: ctx.client.dark };
     await photo(ctx, slide, outline.coverPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
     rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 30);
-  } else image(ctx, slide, await apMark(), { x: 8.2, y: 0.8, w: 5.0, h: 5.0 * (126.2 / 110.3) });
+  } else slide = await darkSlide(ctx);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
   if (ctx.clientLogo) {
     const h = 0.75;
@@ -181,107 +219,308 @@ async function cover(ctx: Ctx) {
     rect(ctx, slide, { x: M, y: 1.75, w: w + 0.4, h: h + 0.3 }, "FFFFFF");
     image(ctx, slide, ctx.clientLogo, { x: M + 0.2, y: 1.9, w, h: (w * ctx.clientLogo.height) / ctx.clientLogo.width });
   }
-  const title = outline?.title ?? ctx.copy.profile.title;
-  const subtitle = outline?.subtitle ?? ctx.copy.profile.subtitle;
-  text(ctx, slide, title, { x: M, y: 3.05, w: 9.5, h: 0.85, size: 38, bold: true, color: "FFFFFF", face: "head" });
-  text(ctx, slide, subtitle, { x: M, y: 3.95, w: 8.5, h: 0.85, size: 17, italic: true, color: "FFFFFF", face: "serif" });
-  if (outline) text(ctx, slide, ctx.copy.preparedFor(outline.clientName), { x: M, y: 4.95, w: 9, h: 0.3, size: 12, color: mix(ctx.client.accent, "FFFFFF", 0.65) });
+  if (outline) {
+    text(ctx, slide, outline.title, { x: M, y: 3.05, w: 9.5, h: 0.85, size: 38, bold: true, color: "FFFFFF", face: "head" });
+    text(ctx, slide, outline.subtitle, { x: M, y: 3.95, w: 8.5, h: 0.85, size: 17, italic: true, color: "FFFFFF", face: "serif" });
+    text(ctx, slide, ctx.copy.preparedFor(outline.clientName), { x: M, y: 4.95, w: 9, h: 0.3, size: 12, color: mix(ctx.client.accent, "FFFFFF", 0.65) });
+  } else {
+    text(ctx, slide, p.kicker, { x: M, y: 2.35, w: 8, h: 0.3, size: 12, bold: true, color: SKY, face: "head" });
+    text(ctx, slide, p.title, { x: M, y: 2.75, w: 8.6, h: 1.75, size: 40, bold: true, color: "FFFFFF", face: "head", spacing: 1.0 });
+    text(ctx, slide, p.subtitle, { x: M, y: 4.65, w: 8.2, h: 0.5, size: 17, italic: true, color: SOFT, face: "serif" });
+  }
   text(ctx, slide, ctx.copy.presentedBy, { x: M, y: 6.25, w: 9, h: 0.25, size: 10.5, bold: true, color: "FFFFFF" });
   text(ctx, slide, `${city}, ${ctx.copy.months[date.getMonth()]} ${date.getFullYear()}`, { x: M, y: 6.55, w: 9, h: 0.25, size: 10, color: "FFFFFF" });
   ctx.page++;
 }
 
-async function about(ctx: Ctx) {
-  const c = ctx.copy.about;
+/** Opens the story with the client's question, before AP Plus says anything about itself. */
+async function question(ctx: Ctx) {
+  const c = ctx.copy.question;
   const slide = ctx.pres.addSlide();
-  header(ctx, slide, AP_THEME, c.kicker, c.title);
-  text(ctx, slide, c.text, { x: M, y: TOP + 0.1, w: 6.2, h: 2.6, size: 13, spacing: 1.25 });
-  rect(ctx, slide, { x: M, y: 4.75, w: 6.2, h: 1.6 }, AP_THEME.dark);
-  text(ctx, slide, c.facts, { x: M + 0.3, y: 4.75, w: 5.6, h: 1.6, size: 11, color: "FFFFFF", valign: "middle", spacing: 1.25 });
-  const x = 7.6;
-  slide.addShape(ctx.pres.ShapeType.line, { x: mx(ctx, x + 0.09, 0), y: TOP + 0.25, w: 0, h: 3.9, line: { color: RULE, width: 1.5 } });
+  const panel = 6.1;
+  rect(ctx, slide, { x: 0, y: 0, w: panel, h: H }, NAVY);
+  text(ctx, slide, c.kicker, { x: M, y: 0.8, w: panel - 1, h: 0.3, size: 11, bold: true, color: SKY, face: "head" });
+  text(ctx, slide, c.quote, { x: M, y: 1.35, w: panel - 1, h: 2.6, size: 30, italic: true, color: "FFFFFF", face: "serif", spacing: 1.05 });
+  text(ctx, slide, c.lead, { x: M, y: 3.85, w: panel - 1, h: 2.0, size: 13, color: SOFT, spacing: 1.3 });
+  const x = panel + 0.7;
+  const w = W - M - x;
+  for (const [i, e] of c.exposures.entries()) {
+    const y = 0.9 + i * 1.45;
+    await circleIcon(ctx, slide, e.icon, x, y, 0.75, AP_THEME.tint, BLUE);
+    text(ctx, slide, e.heading, { x: x + 1.0, y: y + 0.02, w: w - 1.0, h: 0.35, size: 16, bold: true, face: "head" });
+    text(ctx, slide, e.text, { x: x + 1.0, y: y + 0.42, w: w - 1.0, h: 0.75, size: 12.5, color: MUTED });
+  }
+  rect(ctx, slide, { x, y: 5.4, w, h: 0.95 }, BLUE);
+  text(ctx, slide, c.answer, { x: x + 0.35, y: 5.4, w: w - 0.7, h: 0.95, size: 15, bold: true, color: "FFFFFF", valign: "middle", face: "head" });
+  ctx.page++;
+  text(ctx, slide, String(ctx.page), { x: M, y: 7.06, w: 0.3, h: 0.2, size: 7.5, bold: true, color: SKY });
+}
+
+async function whoWeAre(ctx: Ctx) {
+  const c = ctx.copy.whoWeAre;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  text(ctx, slide, c.text, { x: M, y: TOP + 0.15, w: 6.1, h: 4.6, size: 14, spacing: 1.3 });
+  const x = 7.5;
+  const step = 0.95;
+  slide.addShape(ctx.pres.ShapeType.line, { x: mx(ctx, x + 0.09, 0), y: TOP + 0.3, w: 0, h: step * (c.journey.length - 1), line: { color: RULE, width: 1.5 } });
   c.journey.forEach((j, i) => {
-    const y = TOP + 0.1 + i * 1.22;
-    slide.addShape(ctx.pres.ShapeType.ellipse, { x: mx(ctx, x, 0.18), y: y + 0.12, w: 0.18, h: 0.18, fill: { color: i === c.journey.length - 1 ? AP_THEME.accent : AP_THEME.primary }, line: { type: "none" } });
-    text(ctx, slide, j.year, { x: x + 0.45, y, w: 4.5, h: 0.42, size: 22, bold: true, color: AP_THEME.primary, face: "head" });
-    text(ctx, slide, j.text, { x: x + 0.45, y: y + 0.45, w: 4.6, h: 0.6, size: 11.5, color: MUTED });
+    const y = TOP + 0.12 + i * step;
+    const last = i === c.journey.length - 1;
+    slide.addShape(ctx.pres.ShapeType.ellipse, { x: mx(ctx, x, 0.18), y: y + 0.1, w: 0.18, h: 0.18, fill: { color: last ? NAVY : BLUE }, line: { type: "none" } });
+    text(ctx, slide, j.year, { x: x + 0.45, y, w: 1.1, h: 0.38, size: 18, bold: true, color: BLUE, face: "head" });
+    text(ctx, slide, j.text, { x: x + 1.55, y: y + 0.04, w: W - M - x - 1.55, h: 0.7, size: 12, color: INK });
   });
   await footer(ctx, slide, AP_THEME);
+}
+
+async function numbers(ctx: Ctx) {
+  const c = ctx.copy.numbers;
+  const slide = await darkSlide(ctx);
+  darkHeader(ctx, slide, c.kicker, c.title);
+  const colW = CW / 3;
+  c.stats.forEach((s, i) => {
+    const x = M + (i % 3) * colW;
+    const y = 2.0 + Math.floor(i / 3) * 2.3;
+    line(ctx, slide, x, y, colW - 0.5, "2F4F8F", 1);
+    text(ctx, slide, s.value, { x, y: y + 0.2, w: colW - 0.5, h: 0.85, size: 44, bold: true, color: "FFFFFF", face: "head" });
+    text(ctx, slide, s.label, { x, y: y + 1.08, w: colW - 0.5, h: 0.32, size: 14, bold: true, color: SKY });
+    text(ctx, slide, s.note, { x, y: y + 1.42, w: colW - 0.5, h: 0.3, size: 11, color: SOFT });
+  });
+  await darkFooter(ctx, slide);
 }
 
 async function values(ctx: Ctx) {
   const c = ctx.copy.values;
   const slide = ctx.pres.addSlide();
-  header(ctx, slide, AP_THEME, c.kicker, c.title);
-  rect(ctx, slide, { x: M, y: TOP, w: 4.5, h: 4.9 }, AP_THEME.dark);
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  rect(ctx, slide, { x: M, y: TOP, w: 4.5, h: 4.9 }, NAVY);
   [c.vision, c.mission].forEach(([label, body], i) => {
     const y = TOP + 0.35 + i * 2.35;
-    text(ctx, slide, label, { x: M + 0.35, y, w: 3.8, h: 0.3, size: 11, bold: true, color: light(AP_THEME.primary) });
-    text(ctx, slide, body, { x: M + 0.35, y: y + 0.4, w: 3.8, h: 1.5, size: 15, italic: true, color: "FFFFFF", face: "serif", spacing: 1.2 });
+    text(ctx, slide, label, { x: M + 0.35, y, w: 3.8, h: 0.3, size: 11, bold: true, color: SKY });
+    text(ctx, slide, body, { x: M + 0.35, y: y + 0.4, w: 3.8, h: 1.6, size: 15, italic: true, color: "FFFFFF", face: "serif", spacing: 1.2 });
   });
   for (const [i, v] of c.values.entries()) {
-    const b = { x: 5.5 + (i % 2) * 3.75, y: TOP + 0.2 + Math.floor(i / 2) * 2.45, w: 3.4, h: 1.9 };
-    await iconAt(ctx, slide, v.icon, AP_THEME.primary, b.x, b.y, 0.5);
-    text(ctx, slide, v.heading, { x: b.x, y: b.y + 0.68, w: b.w, h: 0.35, size: 14, bold: true, face: "head" });
-    text(ctx, slide, v.text, { x: b.x, y: b.y + 1.08, w: b.w, h: 0.9, size: 10.5, color: MUTED });
+    const b = { x: 5.55 + (i % 2) * 3.75, y: TOP + 0.15 + Math.floor(i / 2) * 2.45, w: 3.4 };
+    await circleIcon(ctx, slide, v.icon, b.x, b.y, 0.65, AP_THEME.tint, BLUE);
+    text(ctx, slide, v.heading, { x: b.x, y: b.y + 0.82, w: b.w, h: 0.35, size: 15, bold: true, face: "head" });
+    text(ctx, slide, v.text, { x: b.x, y: b.y + 1.2, w: b.w, h: 0.95, size: 11, color: MUTED });
   }
   await footer(ctx, slide, AP_THEME);
 }
 
-async function achievements(ctx: Ctx) {
-  const c = ctx.copy.achievements;
+async function process(ctx: Ctx) {
+  const c = ctx.copy.process;
   const slide = ctx.pres.addSlide();
-  header(ctx, slide, AP_THEME, c.kicker, c.title);
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const colW = CW / 4;
+  const size = 0.95;
+  const y = TOP + 0.3;
+  for (const [i, s] of c.stages.entries()) {
+    const x = M + i * colW;
+    if (i < c.stages.length - 1) line(ctx, slide, x + size + 0.15, y + size / 2, colW - size - 0.3, RULE, 1.5);
+    await circleIcon(ctx, slide, s.icon, x, y, size, i === c.stages.length - 1 ? NAVY : BLUE, "FFFFFF");
+    text(ctx, slide, `0${i + 1}`, { x, y: y + size + 0.3, w: colW - 0.4, h: 0.3, size: 12, bold: true, color: BLUE, face: "head" });
+    text(ctx, slide, s.heading, { x, y: y + size + 0.62, w: colW - 0.4, h: 0.4, size: 16, bold: true, face: "head" });
+    text(ctx, slide, s.text, { x, y: y + size + 1.08, w: colW - 0.45, h: 1.2, size: 12, color: MUTED, spacing: 1.2 });
+  }
+  rect(ctx, slide, { x: M, y: 5.75, w: CW, h: 0.8 }, AP_THEME.tint);
+  await iconAt(ctx, slide, "calendar-sync", BLUE, M + 0.3, 5.95, 0.4);
+  text(ctx, slide, c.review, { x: M + 0.95, y: 5.75, w: CW - 1.3, h: 0.8, size: 13, color: INK, valign: "middle" });
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function valueSlide(ctx: Ctx) {
+  const c = ctx.copy.value;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const colW = (CW - 0.5) / 2;
+  for (const [i, item] of c.items.entries()) {
+    const x = M + (i % 2) * (colW + 0.5);
+    const y = TOP + Math.floor(i / 2) * 0.98;
+    await circleIcon(ctx, slide, item.icon, x, y, 0.6, AP_THEME.tint, BLUE);
+    text(ctx, slide, item.heading, { x: x + 0.8, y: y + 0.02, w: colW - 0.8, h: 0.3, size: 13.5, bold: true, face: "head" });
+    text(ctx, slide, item.text, { x: x + 0.8, y: y + 0.34, w: colW - 0.8, h: 0.5, size: 11, color: MUTED });
+  }
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function desks(ctx: Ctx) {
+  const c = ctx.copy.desks;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const w = (CW - 0.4) / 2;
+  for (const [i, d] of c.desks.entries()) {
+    const dark = i === 1;
+    const x = M + i * (w + 0.4);
+    const b = { x, y: TOP, w, h: 4.9 };
+    rect(ctx, slide, b, dark ? NAVY : AP_THEME.tint);
+    const ink = dark ? "FFFFFF" : INK;
+    await circleIcon(ctx, slide, d.icon, x + 0.4, TOP + 0.4, 0.7, dark ? BLUE : "FFFFFF", dark ? "FFFFFF" : BLUE);
+    text(ctx, slide, d.name, { x: x + 1.3, y: TOP + 0.5, w: w - 1.7, h: 0.5, size: 18, bold: true, color: ink, face: "head", valign: "middle" });
+    text(ctx, slide, d.lead, { x: x + 0.4, y: TOP + 1.35, w: w - 0.8, h: 0.75, size: 13.5, italic: true, color: dark ? SOFT : BLUE, face: "serif" });
+    for (const [j, p] of d.points.entries()) {
+      const y = TOP + 2.25 + j * 0.62;
+      await iconAt(ctx, slide, "check", dark ? SKY : BLUE, x + 0.4, y + 0.02, 0.24);
+      text(ctx, slide, p, { x: x + 0.8, y, w: w - 1.2, h: 0.58, size: 12, color: ink });
+    }
+  }
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function products(ctx: Ctx) {
+  const c = ctx.copy.products;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const chartW = 4.9;
+  const lines = [...c.lines].reverse();
+  slide.addChart(ctx.pres.ChartType.bar, [{ name: c.chartTitle, labels: lines.map((l) => l.name), values: lines.map((l) => l.count) }], {
+    x: mx(ctx, M, chartW),
+    y: TOP,
+    w: chartW,
+    h: 4.3,
+    barDir: "bar",
+    barGapWidthPct: 45,
+    chartColors: [BLUE],
+    showValue: true,
+    dataLabelColor: INK,
+    dataLabelFontSize: 11,
+    dataLabelFontBold: true,
+    dataLabelFontFace: ctx.fonts.head,
+    dataLabelPosition: "outEnd",
+    catAxisLabelColor: INK,
+    catAxisLabelFontSize: 10.5,
+    catAxisLabelFontFace: ctx.fonts.body,
+    catAxisLineShow: false,
+    valAxisHidden: true,
+    valGridLine: { style: "none" },
+    catGridLine: { style: "none" },
+    showLegend: false,
+    showTitle: true,
+    title: c.chartTitle,
+    titleFontSize: 11,
+    titleColor: MUTED,
+    titleFontFace: ctx.fonts.body,
+  });
+  const x = M + chartW + 0.5;
+  const w = W - M - x;
+  c.lines.forEach((l, i) => {
+    const y = TOP + 0.05 + i * 0.6;
+    text(ctx, slide, [{ text: `${l.name}  `, options: { bold: true, color: INK } }, { text: String(l.count), options: { bold: true, color: BLUE } }], { x, y, w, h: 0.26, size: 12, face: "head" });
+    text(ctx, slide, l.examples, { x, y: y + 0.27, w, h: 0.28, size: 10.5, color: MUTED });
+  });
+  rect(ctx, slide, { x: M, y: 6.0, w: CW, h: 0.62 }, AP_THEME.tint);
+  await iconAt(ctx, slide, "compass", BLUE, M + 0.25, 6.12, 0.38);
+  text(ctx, slide, c.industries, { x: M + 0.85, y: 6.0, w: CW - 1.1, h: 0.62, size: 12, valign: "middle" });
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function programs(ctx: Ctx) {
+  const c = ctx.copy.programs;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const w = (CW - 0.8) / 3;
+  const icons = ["shield-check", "sliders-horizontal", "piggy-bank"];
+  for (const [i, p] of c.packages.entries()) {
+    const dark = i === 0;
+    const x = M + i * (w + 0.4);
+    rect(ctx, slide, { x, y: TOP, w, h: 4.9 }, dark ? NAVY : AP_THEME.tint);
+    await circleIcon(ctx, slide, icons[i], x + 0.4, TOP + 0.4, 0.7, dark ? BLUE : "FFFFFF", dark ? "FFFFFF" : BLUE);
+    text(ctx, slide, `${c.label} ${p.name}`, { x: x + 0.4, y: TOP + 1.4, w: w - 0.8, h: 0.6, size: 28, bold: true, color: dark ? "FFFFFF" : BLUE, face: "head" });
+    text(ctx, slide, p.title, { x: x + 0.4, y: TOP + 2.05, w: w - 0.8, h: 0.4, size: 16, bold: true, color: dark ? SKY : INK, face: "head" });
+    text(ctx, slide, p.text, { x: x + 0.4, y: TOP + 2.6, w: w - 0.8, h: 2.0, size: 12.5, color: dark ? SOFT : MUTED, spacing: 1.25 });
+  }
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function market(ctx: Ctx) {
+  const c = ctx.copy.market;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const w = (CW - 0.4) / 2;
+  for (const [i, r] of c.rules.entries()) {
+    const x = M + (i % 2) * (w + 0.4);
+    const y = TOP + Math.floor(i / 2) * 2.5;
+    rect(ctx, slide, { x, y, w, h: 2.2 }, AP_THEME.tint);
+    await circleIcon(ctx, slide, r.icon, x + 0.35, y + 0.35, 0.65, "FFFFFF", BLUE);
+    text(ctx, slide, r.heading, { x: x + 1.2, y: y + 0.38, w: w - 1.55, h: 0.6, size: 15, bold: true, face: "head", valign: "middle" });
+    text(ctx, slide, r.text, { x: x + 1.2, y: y + 1.05, w: w - 1.55, h: 1.0, size: 12, color: MUTED, spacing: 1.2 });
+  }
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function proof(ctx: Ctx) {
+  const c = ctx.copy.proof;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
   const colW = CW / 4;
   c.stats.forEach((s, i) => {
-    const x = M + (i % 4) * colW;
-    const y = TOP + 0.2 + Math.floor(i / 4) * 2.0;
-    line(ctx, slide, x, y, colW - 0.35, AP_THEME.primary, 1.5);
-    text(ctx, slide, s.value, { x, y: y + 0.2, w: colW - 0.35, h: 0.6, size: 28, bold: true, color: AP_THEME.primary, face: "head" });
-    text(ctx, slide, s.label, { x, y: y + 0.85, w: colW - 0.45, h: 0.6, size: 11, color: MUTED });
+    const x = M + i * colW;
+    text(ctx, slide, s.value, { x, y: TOP + 0.3, w: colW - 0.3, h: 0.85, size: 36, bold: true, color: BLUE, face: "head" });
+    text(ctx, slide, s.label, { x, y: TOP + 1.2, w: colW - 0.45, h: 0.75, size: 13, color: MUTED });
   });
-  rect(ctx, slide, { x: M, y: 5.95, w: CW, h: 0.65 }, AP_THEME.tint);
-  await iconAt(ctx, slide, "badge-check", AP_THEME.primary, M + 0.25, 6.08, 0.4);
-  text(ctx, slide, c.iso, { x: M + 0.8, y: 5.95, w: 8, h: 0.65, size: 13, bold: true, color: AP_THEME.primary, valign: "middle", face: "head" });
+  rect(ctx, slide, { x: M, y: 4.3, w: CW, h: 2.2 }, NAVY);
+  await iconAt(ctx, slide, "quote", SKY, M + 0.45, 4.6, 0.5);
+  text(ctx, slide, c.quote, { x: M + 1.3, y: 4.3, w: CW - 2.0, h: 2.2, size: 19, italic: true, color: "FFFFFF", face: "serif", valign: "middle", spacing: 1.2 });
   await footer(ctx, slide, AP_THEME);
 }
 
-async function sixCards(ctx: Ctx, c: { kicker: string; title: string; items: { icon: string; heading: string; text: string }[] }, boxed: boolean) {
+async function governance(ctx: Ctx) {
+  const c = ctx.copy.governance;
   const slide = ctx.pres.addSlide();
-  header(ctx, slide, AP_THEME, c.kicker, c.title);
-  const colW = (CW - 0.6) / 3;
-  for (const [i, item] of c.items.entries()) {
-    const x = M + (i % 3) * (colW + 0.3);
-    const y = TOP + 0.15 + Math.floor(i / 3) * 2.45;
-    if (boxed) rect(ctx, slide, { x, y, w: colW, h: 2.15 }, AP_THEME.tint);
-    const pad = boxed ? 0.3 : 0;
-    await iconAt(ctx, slide, item.icon, AP_THEME.primary, x + pad, y + pad, 0.5);
-    text(ctx, slide, item.heading, { x: x + pad, y: y + pad + 0.68, w: colW - 2 * pad, h: 0.35, size: 14, bold: true, face: "head" });
-    text(ctx, slide, item.text, { x: x + pad, y: y + pad + 1.08, w: colW - 2 * pad, h: 0.75, size: 10.5, color: MUTED });
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const colW = CW / 4;
+  for (const [i, b] of c.badges.entries()) {
+    const x = M + i * colW;
+    await circleIcon(ctx, slide, b.icon, x, TOP + 0.1, 0.8, BLUE, "FFFFFF");
+    text(ctx, slide, b.heading, { x, y: TOP + 1.1, w: colW - 0.35, h: 0.35, size: 15, bold: true, face: "head" });
+    text(ctx, slide, b.text, { x, y: TOP + 1.5, w: colW - 0.4, h: 1.0, size: 11.5, color: MUTED, spacing: 1.2 });
   }
+  rect(ctx, slide, { x: M, y: 4.55, w: CW, h: 1.35 }, AP_THEME.tint);
+  text(ctx, slide, c.policy, { x: M + 0.4, y: 4.55, w: CW - 0.8, h: 1.35, size: 16, italic: true, color: NAVY, face: "serif", valign: "middle", spacing: 1.2 });
+  text(ctx, slide, c.registration, { x: M, y: 6.15, w: CW, h: 0.3, size: 10.5, color: MUTED });
+  await footer(ctx, slide, AP_THEME);
+}
+
+async function team(ctx: Ctx) {
+  const c = ctx.copy.team;
+  const slide = ctx.pres.addSlide();
+  header(ctx, slide, AP_THEME, c.kicker, c.title, 24);
+  const w = (CW - 0.8) / 3;
+  c.people.forEach((p, i) => {
+    const x = M + i * (w + 0.4);
+    rect(ctx, slide, { x, y: TOP, w, h: 4.7 }, AP_THEME.tint);
+    slide.addShape(ctx.pres.ShapeType.ellipse, { x: mx(ctx, x + 0.4, 1.1), y: TOP + 0.45, w: 1.1, h: 1.1, fill: { color: NAVY }, line: { type: "none" } });
+    text(ctx, slide, p.initials, { x: x + 0.4, y: TOP + 0.45, w: 1.1, h: 1.1, size: 22, bold: true, color: "FFFFFF", face: "head", align: "center", valign: "middle" });
+    text(ctx, slide, p.name, { x: x + 0.4, y: TOP + 1.85, w: w - 0.8, h: 0.4, size: 17, bold: true, face: "head" });
+    text(ctx, slide, p.role, { x: x + 0.4, y: TOP + 2.28, w: w - 0.8, h: 0.3, size: 12, bold: true, color: BLUE });
+    text(ctx, slide, p.text, { x: x + 0.4, y: TOP + 2.75, w: w - 0.8, h: 1.7, size: 12, color: MUTED, spacing: 1.25 });
+  });
   await footer(ctx, slide, AP_THEME);
 }
 
 async function closing(ctx: Ctx) {
   const { outline } = ctx;
-  const slide = ctx.pres.addSlide();
-  slide.background = { color: ctx.client.dark };
+  const c = ctx.copy.closing;
+  let slide: PptSlide;
   if (outline?.closingPhoto) {
+    slide = ctx.pres.addSlide();
+    slide.background = { color: ctx.client.dark };
     await photo(ctx, slide, outline.closingPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
     rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 22);
-  }
+  } else slide = await darkSlide(ctx);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
-  const accent = light(ctx.client.accent);
-  text(ctx, slide, ctx.copy.thankYouOther, { x: M, y: 1.9, w: 8, h: 0.55, size: 24, bold: true, color: accent, face: "head" });
-  text(ctx, slide, ctx.copy.thankYou, { x: M, y: 2.5, w: 10, h: 0.9, size: 44, bold: true, color: "FFFFFF", face: "head" });
-  text(ctx, slide, outline?.closingLine ?? ctx.copy.profile.closingLine, { x: M, y: 3.5, w: 10, h: 0.6, size: 17, italic: true, color: "FFFFFF", face: "serif" });
+  const accent = outline ? light(ctx.client.accent) : SKY;
+  text(ctx, slide, c.thankYou, { x: M, y: 1.75, w: 8, h: 0.4, size: 16, bold: true, color: accent, face: "head" });
+  text(ctx, slide, c.title, { x: M, y: 2.2, w: 10, h: 0.9, size: 44, bold: true, color: "FFFFFF", face: "head" });
+  text(ctx, slide, outline?.closingLine ?? c.line, { x: M, y: 3.2, w: 10, h: 0.6, size: 18, italic: true, color: SOFT, face: "serif" });
   const colW = CW / 3;
-  for (const [i, c] of ctx.copy.contacts.entries()) {
+  for (const [i, k] of c.contacts.entries()) {
     const x = M + (i % 3) * colW;
-    const y = 4.9 + Math.floor(i / 3) * 0.85;
-    await iconAt(ctx, slide, c.icon, accent, x, y, 0.28);
-    text(ctx, slide, c.value, { x: x + 0.42, y: y - 0.02, w: colW - 0.5, h: 0.26, size: 10.5, bold: true, color: "FFFFFF" });
-    text(ctx, slide, c.label, { x: x + 0.42, y: y + 0.26, w: colW - 0.5, h: 0.4, size: 8.5, color: "D0D5DA" });
+    const y = 4.6 + Math.floor(i / 3) * 0.95;
+    await iconAt(ctx, slide, k.icon, accent, x, y, 0.3);
+    text(ctx, slide, k.value, { x: x + 0.45, y: y - 0.02, w: colW - 0.6, h: 0.28, size: 12, bold: true, color: "FFFFFF" });
+    text(ctx, slide, k.label, { x: x + 0.45, y: y + 0.28, w: colW - 0.6, h: 0.45, size: 9.5, color: SOFT });
   }
   ctx.page++;
 }
@@ -517,13 +756,13 @@ async function clientSlide(ctx: Ctx, s: Slide) {
   await footer(ctx, slide, t, s.source);
 }
 
+/** The AP Plus introduction in front of a client's part. */
 async function introduction(ctx: Ctx) {
-  const c = ctx.copy;
-  await about(ctx);
-  await values(ctx);
-  await achievements(ctx);
-  await sixCards(ctx, { kicker: c.whyUs.kicker, title: c.whyUs.title, items: c.whyUs.reasons }, false);
-  await sixCards(ctx, { kicker: c.services.kicker, title: c.services.title, items: c.services.services }, true);
+  await whoWeAre(ctx);
+  await numbers(ctx);
+  await process(ctx);
+  await proof(ctx);
+  await governance(ctx);
 }
 
 function presentation(language: DeckLanguage, title: string) {
@@ -566,22 +805,22 @@ export async function renderDeck(input: DeckInput): Promise<Buffer> {
   return write(ctx.pres);
 }
 
-/** The ready-made AP Plus Company Profile: the introduction alone, in the AP Plus colors. Needs no Claude call. */
+/** The ready-made AP Plus Company Profile: the AP Plus story alone, in the AP Plus colors. Needs no Claude call. */
 export async function renderProfile(base: DeckBase): Promise<Buffer> {
   const copy = COPY[base.language];
   const ctx: Ctx = {
-    pres: presentation(base.language, copy.profile.title),
+    pres: presentation(base.language, copy.profile.kicker),
     rtl: base.language === "ar",
     copy,
     base,
     photos: new Map(),
-    footerText: `APPLUS  |  ${copy.profile.title}`,
+    footerText: copy.profile.footer,
     client: AP_THEME,
     fonts: FONTS[base.language],
     page: 0,
   };
   await cover(ctx);
-  await introduction(ctx);
+  for (const slide of [question, whoWeAre, numbers, values, process, valueSlide, desks, products, programs, market, proof, governance, team]) await slide(ctx);
   await closing(ctx);
   return write(ctx.pres);
 }
