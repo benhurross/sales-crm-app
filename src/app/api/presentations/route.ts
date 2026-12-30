@@ -8,6 +8,9 @@ import { fileText, MAX_CONTENT } from "@/server/presentations/content";
 import type { Brief } from "@/server/presentations/generate";
 import { failStaleGenerations, generationEnabled, isApprover, runGeneration } from "@/server/presentations/store";
 import { getSession } from "@/server/session";
+import { hasRole } from "@/lib/permissions";
+import { presentationEligible } from "@/lib/presentations";
+import { getThresholds, leadSize } from "@/server/presentations/thresholds";
 
 /** The signed-in salesman's producer id; undefined for everyone else, who see every deck. */
 async function ownProducer(user: { id: string; role?: string | null }): Promise<number | null | undefined> {
@@ -56,11 +59,17 @@ export async function GET(request: Request) {
           .where(and(producerId ? eq(schema.lead.producerId, producerId) : undefined, leadId ? eq(schema.presentation.leadId, leadId) : undefined))
           .orderBy(desc(schema.presentation.createdAt));
 
+  // for one lead, whether it earns a tailored deck
+  const thresholds = await getThresholds();
+  const size = leadId ? await leadSize(leadId) : undefined;
   return Response.json({
     items,
     approver,
     pending: approver ? items.filter((i) => i.status === "review").length : 0,
     enabled: generationEnabled(),
+    thresholds,
+    lead: size && { eligible: presentationEligible(size, thresholds), allowed: size.presentationAllowed },
+    canAllow: hasRole(session.user.role, "admin"),
   });
 }
 
@@ -92,6 +101,7 @@ export async function POST(request: Request) {
   if (!lead) return apiError(request, "notFound", 404);
   const producerId = await ownProducer(session.user);
   if (producerId !== undefined && producerId !== lead.producerId) return apiError(request, "forbidden", 403);
+  if (!presentationEligible((await leadSize(lead.id))!, await getThresholds())) return apiError(request, "presentationNotEligible", 403);
 
   // one deck per lead and language; only a failed one can be generated again
   const existing = await db

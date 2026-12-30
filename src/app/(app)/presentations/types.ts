@@ -23,4 +23,8 @@ export interface PresentationList {
   approver: boolean;
   pending: number;
   enabled: boolean;
+  thresholds: { premium: number; commission: number };
+  /** Only when the list is for one lead: whether it earns a tailored deck, and whether an admin allowed it. */
+  lead?: { eligible: boolean; allowed: boolean };
+  canAllow: boolean;
 }

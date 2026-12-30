@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { clientLogo, photoUrl } from "../src/server/presentations/assets";
 import { fileText } from "../src/server/presentations/content";
+import { DEFAULT_THRESHOLDS, presentationEligible } from "../src/lib/presentations";
 import { outlineSchema } from "../src/server/presentations/outline";
 import { renderDeck, renderProfile, type PhotoRef } from "../src/server/presentations/render";
 import { isApprover } from "../src/server/presentations/store";
@@ -151,5 +152,21 @@ describe("uploaded content", () => {
 
   it("ignores other file types", async () => {
     expect(await fileText(new File(["x"], "photo.png"))).toBeUndefined();
+  });
+});
+
+describe("who can have a tailored presentation", () => {
+  const lead = (estimatedPremium: number, commission: number | null, presentationAllowed = false) => ({ estimatedPremium, commission, presentationAllowed });
+
+  it("needs the premium or the commission to reach its threshold", () => {
+    expect(presentationEligible(lead(5_000_000, null), DEFAULT_THRESHOLDS)).toBe(true);
+    expect(presentationEligible(lead(300_000, 100_000), DEFAULT_THRESHOLDS)).toBe(true);
+    expect(presentationEligible(lead(4_999_999, 99_999), DEFAULT_THRESHOLDS)).toBe(false);
+    expect(presentationEligible(lead(300_000, null), DEFAULT_THRESHOLDS)).toBe(false);
+  });
+
+  it("lets an admin's exception through, and follows changed thresholds", () => {
+    expect(presentationEligible(lead(0, null, true), DEFAULT_THRESHOLDS)).toBe(true);
+    expect(presentationEligible(lead(1_000_000, null), { premium: 1_000_000, commission: 50_000 })).toBe(true);
   });
 });

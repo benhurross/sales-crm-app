@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Users } from "lucide-react";
+import { Building2, Presentation, Users } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCurrentUser } from "@/components/app-shell/current-user";
@@ -18,6 +18,12 @@ const cards = [
     key: "insurers",
     icon: Building2,
     href: "/settings/insurers",
+    adminOnly: true,
+  },
+  {
+    key: "presentations",
+    icon: Presentation,
+    href: "/settings/presentations",
     adminOnly: true,
   },
 ];

@@ -122,6 +122,8 @@ export const lead = pgTable("lead", {
   securedAt: timestamp(),
   /** When the owning salesman saw the celebration for this win. */
   celebratedAt: timestamp(),
+  /** An admin's exception: a tailored presentation even though the lead is below the thresholds. */
+  presentationAllowed: boolean().notNull().default(false),
   createdAt: timestamp().notNull().defaultNow(),
   updatedAt: timestamp().notNull().defaultNow(),
 });
@@ -176,3 +178,10 @@ export const presentation = pgTable(
   },
   (t) => [unique().on(t.leadId, t.language)],
 );
+
+/** System settings that admins change in the app, one row per key. */
+export const appSetting = pgTable("app_setting", {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedAt: timestamp().notNull().defaultNow(),
+});

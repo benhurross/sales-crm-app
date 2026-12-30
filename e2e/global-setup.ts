@@ -107,6 +107,9 @@ export default async function globalSetup() {
     (${producerMap["R-1"]}, 'Prospect Beta', '200000', 'February', 'Medical')
   `);
 
+  // a lead large enough for a tailored presentation through its commission alone
+  await db.execute(sql`UPDATE lead SET commission = '150000' WHERE prospect_name = 'Gamma LLC'`);
+
   // decks awaiting approval for Acme Corp, one language for each browser's run
   const decks = await db.execute(sql`
     INSERT INTO presentation (lead_id, language, status, brief, requested_by)
