@@ -34,6 +34,6 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { DATABASE_URL: TEST_DATABASE_URL, BETTER_AUTH_URL: BASE_URL, AUTH_RATE_LIMIT: "off" },
+    env: { DATABASE_URL: TEST_DATABASE_URL, BETTER_AUTH_URL: BASE_URL, AUTH_RATE_LIMIT: "off", PRESENTATION_APPROVERS: "manager@test.com", STORAGE_DIR: "storage-e2e", ANTHROPIC_API_KEY: "" },
   },
 });

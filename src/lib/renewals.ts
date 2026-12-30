@@ -11,6 +11,11 @@ export const FIRST_YEAR = 2026;
 const DAY_MS = 86_400_000;
 
 /** Years a user can pick: from the first year with data to next year, for planning targets. */
+/** The year the Leads page opens on: next year once its renewal window opens on 1 November. */
+export function leadsYear(today: Date): number {
+  return today.getMonth() >= 10 ? today.getFullYear() + 1 : today.getFullYear();
+}
+
 export function selectableYears(today: Date): number[] {
   const years: number[] = [];
   for (let y = FIRST_YEAR; y <= today.getFullYear() + 1; y++) years.push(y);

@@ -256,8 +256,23 @@ Production counts in the month a policy starts or renews; salesmen start work 60
 - [x] Target badges and celebrations count only the same year's wins
 - [x] Renewals page: secured deals to renew and lost deals to win back a year after their policy date, and prospects before their renewal month, each from 60 days before it is due; Start creates the Pending lead with the due date as its policy date, linked by `lead.renewalOfId`
 - [x] Renewal retention: secured out of decided renewals this year
+- [x] Leads page by policy year, opening on next year from 1 November so salesmen work the coming year's renewals in a fresh list; a lead added to a future year defaults to 1 January of that year
 
 **Success criteria:** unit tests for due dates, the 60-day window, prospect months and retention; e2e test starting a renewal and switching year; all quality gates pass.
+
+### Phase 13 -- Client presentations
+A salesman creates a client proposal deck from a lead with one click; an approver reviews it before the salesman can download it.
+- [x] Claude API (`@anthropic-ai/sdk`, `claude-opus-5-6`) with web search and web fetch researches the client's website and industry, then calls `build_presentation` with a validated deck outline; `find_photos` returns free-licensed photos from Openverse, credited on the slide
+- [x] `src/server/presentations/` renders the deck with PptxGenJS in the AlEsayi style: IBM Plex Sans and Serif, Plus Jakarta Sans (IBM Plex Sans Arabic for Arabic, right to left), Lucide icons, native charts, SAR amounts
+- [x] Part one introduces AP Plus from the Company Profile, in the AP Plus blue; the client part uses the client's website colors; the colored logo on light slides, the white logo on dark and photo slides
+- [x] Before generating, the salesman gives the client's website, industry, locations, current cover, needs and notes, and picks English, Arabic or both (one deck each)
+- [x] Without a website the salesman downloads the ready-made AP Plus Company Profile (all AP Plus blue, no Claude call, no approval) in English or Arabic
+- [x] One deck per lead and language; a failed generation can be retried
+- [x] `presentation` table and files under `storage/presentations/`; generation runs after the response with `after()`
+- [x] Approvers (`PRESENTATION_APPROVERS`, default projects@ and alhassan.alsayed@) download the draft, upload an improved version and approve; salesmen download only approved decks
+- [x] Presentations page, a Create presentation action on each lead, and a sidebar badge counting decks awaiting review
+
+**Success criteria:** unit tests for the deck outline schema, theme colors and the renderer (a valid .pptx for both languages); e2e test for the request form, the approval gate and the badge, without calling Claude; all quality gates pass. Pending: one real deck generated and checked in PowerPoint once the server has an API key.
 
 ---
 

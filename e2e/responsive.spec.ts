@@ -19,13 +19,13 @@ test.describe("responsive layout", () => {
 
   test("tablet: leads table is usable", async ({ adminPage: page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
   });
 
   test("mobile: leads page renders", async ({ adminPage: page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible({ timeout: 15_000 });
   });
 
@@ -78,7 +78,7 @@ test.describe("accessibility", () => {
   });
 
   test("leads page has no critical a11y issues", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     const results = await new AxeBuilder({ page })
       .disableRules(DISABLED_A11Y_RULES)

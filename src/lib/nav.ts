@@ -2,6 +2,7 @@ import {
   BarChart3,
   FileText,
   LayoutDashboard,
+  Presentation,
   RefreshCw,
   Settings,
   Target,
@@ -28,6 +29,7 @@ const MAIN: NavItem[] = [
   { key: "targets", href: "/targets", icon: Target },
   { key: "reports", href: "/reports", icon: BarChart3 },
   { key: "prospects", href: "/prospects", icon: Users },
+  { key: "presentations", href: "/presentations", icon: Presentation },
 ];
 
 const SALESMEN: NavItem = { key: "salesmen", href: "/salesmen", icon: UserCog };

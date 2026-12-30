@@ -32,7 +32,9 @@
     "salesmen": "مندوبو المبيعات",
     "settings": "الإعدادات",
     "toggleSidebar": "إظهار أو إخفاء القائمة",
-    "renewals": "التجديدات"
+    "renewals": "التجديدات",
+    "presentations": "العروض التقديمية",
+    "pendingReview": "{count, plural, one {عرض بانتظار المراجعة} other {# عروض بانتظار المراجعة}}"
   },
   "theme": {
     "toggle": "تغيير المظهر",
@@ -142,7 +144,7 @@
     "funnelQuoted": "تم التسعير",
     "funnelSecured": "مُبرمة",
     "monthlyTitle": "الأقساط الشهرية حسب الحالة",
-    "monthlySubtitle": "القسط التقديري حسب شهر بدء العمل",
+    "monthlySubtitle": "القسط التقديري حسب شهر الوثيقة",
     "winsTitle": "أحدث الإنجازات",
     "winsSubtitle": "احتفل بأحدث الصفقات المُبرمة للفريق",
     "leaderboardTitle": "ترتيب المندوبين",
@@ -232,7 +234,8 @@
     "colQuoteDate": "تاريخ التسعير",
     "colComments": "ملاحظات",
     "selectAll": "تحديد كل الصفوف",
-    "colPolicyDate": "تاريخ الوثيقة"
+    "colPolicyDate": "تاريخ الوثيقة",
+    "createPresentation": "إنشاء عرض تقديمي"
   },
   "leadForm": {
     "prospectName": "اسم العميل",
@@ -403,7 +406,10 @@
     "cannotDeleteSelf": "لا يمكنك حذف حسابك.",
     "producerHasRecords": "لا يمكن الحذف: لدى هذا المندوب {leads} فرصة و{prospects} عميل مرتقب. انقلها إلى مندوب آخر أولًا.",
     "pdfFailed": "تعذّر تصدير ملف PDF: {reason}",
-    "alreadyStarted": "بدأ العمل على هذا التجديد بالفعل."
+    "alreadyStarted": "بدأ العمل على هذا التجديد بالفعل.",
+    "presentationsDisabled": "لم يتم إعداد العروض التقديمية على الخادم بعد.",
+    "presentationExists": "يوجد عرض تقديمي بهذه اللغة لهذه الفرصة البيعية.",
+    "pptxRequired": "ارفع ملف PowerPoint (.pptx) بحجم لا يتجاوز 50 ميغابايت."
   },
   "export": {
     "company": "إيه بي بلس لوساطة التأمين",
@@ -518,5 +524,54 @@
       "winBack": "استعادة عميل",
       "prospect": "عميل مرتقب"
     }
+  },
+  "presentations": {
+    "title": "العروض التقديمية",
+    "description": "عروض مقترحات العملاء. يمكنك تنزيل العرض بعد اعتماده.",
+    "descriptionApprover": "راجع كل عرض، وارفع نسخة محسنة عند الحاجة، ثم اعتمده للمندوب.",
+    "createTitle": "إنشاء عرض تقديمي",
+    "createDescription": "يقرأ Claude موقع {client} ويكتب عرض مقترح بعد تعريف الوثيقة المعتمدة. يراجعه أحد المعتمدين قبل أن تتمكن من تنزيله.",
+    "languages": "اللغة",
+    "language": {
+      "en": "الإنجليزية",
+      "ar": "العربية"
+    },
+    "oneEach": "عرض واحد لكل لغة. اختر اللغتين لعرض بالإنجليزية وآخر بالعربية.",
+    "alreadyCreated": "(تم إنشاؤه)",
+    "website": "موقع العميل",
+    "noWebsite": "لا يوجد موقع؟ نزّل الملف التعريفي الجاهز للوثيقة المعتمدة بدلاً من ذلك.",
+    "invalidWebsite": "أدخل العنوان كاملاً، بدءاً بـ https://",
+    "industry": "القطاع",
+    "locations": "المواقع",
+    "currentCover": "التأمين الحالي (إن وجد)",
+    "needs": "احتياجات التأمين",
+    "notes": "ملاحظات للعرض",
+    "disabled": "لم يتم إعداد العروض التقديمية على الخادم بعد. تواصل مع مسؤول النظام.",
+    "generate": "إنشاء",
+    "generating": "جارٍ إعداد عرض {client}. يستغرق بضع دقائق ثم يُحال للمراجعة.",
+    "open": "فتح",
+    "downloadProfile": "الملف التعريفي ({language})",
+    "colRequested": "تاريخ الطلب",
+    "colClient": "العميل",
+    "colProducer": "المندوب",
+    "colLanguage": "اللغة",
+    "colStatus": "الحالة",
+    "colReviewedBy": "اعتمده",
+    "colTokens": "الرموز",
+    "status": {
+      "generating": "قيد الإنشاء",
+      "failed": "فشل",
+      "review": "بانتظار الاعتماد",
+      "approved": "معتمد"
+    },
+    "improved": "محسّن",
+    "download": "تنزيل",
+    "upload": "رفع نسخة محسنة",
+    "uploadHint": "ارفع نسختك المحسنة لتحل محل المسودة",
+    "approve": "اعتماد",
+    "approved": "تم الاعتماد. يمكن للمندوب تنزيله الآن.",
+    "uploaded": "تم رفع النسخة المحسنة.",
+    "awaitingApproval": "بانتظار الاعتماد",
+    "retry": "إعادة المحاولة"
   }
 }

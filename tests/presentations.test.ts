@@ -1,0 +1,94 @@
+import JSZip from "jszip";
+import sharp from "sharp";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { clientLogo, photoUrl } from "../src/server/presentations/assets";
+import { outlineSchema } from "../src/server/presentations/outline";
+import { renderDeck, renderProfile, type PhotoRef } from "../src/server/presentations/render";
+import { isApprover } from "../src/server/presentations/store";
+import { luminance, themeFrom } from "../src/server/presentations/theme";
+import { sampleOutline } from "./fixtures/outline";
+
+const slideCount = async (file: Buffer) => Object.keys((await JSZip.loadAsync(file)).files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length;
+
+describe("outline schema", () => {
+  it("accepts a complete outline", () => {
+    expect(outlineSchema.safeParse(sampleOutline).success).toBe(true);
+  });
+
+  it("rejects unknown icons, bad colors and too many slides", () => {
+    const card = sampleOutline.slides[1];
+    expect(outlineSchema.safeParse({ ...sampleOutline, colors: { primary: "teal", accent: "#C8962E" } }).success).toBe(false);
+    expect(outlineSchema.safeParse({ ...sampleOutline, slides: [{ ...card, cards: [{ icon: "rocket-ship", heading: "x", text: "y" }, ...("cards" in card ? card.cards : [])] }] }).success).toBe(false);
+    expect(outlineSchema.safeParse({ ...sampleOutline, slides: Array(12).fill(sampleOutline.slides[0]) }).success).toBe(false);
+  });
+});
+
+describe("theme", () => {
+  it("darkens light brand colors until white text reads on them", () => {
+    const t = themeFrom("#F5D90A", "#FFE680");
+    expect(luminance(t.primary)).toBeLessThanOrEqual(0.18);
+    expect(luminance(t.accent)).toBeLessThanOrEqual(0.18);
+    expect(luminance(t.tint)).toBeGreaterThan(0.8);
+  });
+
+  it("keeps colors that are already dark", () => {
+    expect(themeFrom("#0A2A66", "#00577C").primary).toBe("0A2A66");
+  });
+});
+
+describe("photos and logos", () => {
+  it("uses Wikimedia's 1920-pixel thumbnail instead of the original", () => {
+    expect(photoUrl("https://upload.wikimedia.org/wikipedia/commons/2/20/Riyadh_Skyline.jpg")).toBe(
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Riyadh_Skyline.jpg/1920px-Riyadh_Skyline.jpg",
+    );
+    expect(photoUrl("https://live.staticflickr.com/1/2.jpg")).toBe("https://live.staticflickr.com/1/2.jpg");
+  });
+
+  it("fetches a client logo only from the client's own site over HTTPS", async () => {
+    await expect(clientLogo("https://evil.example.net/logo.png", "https://www.client.com")).resolves.toBeUndefined();
+    await expect(clientLogo("http://client.com/logo.png", "https://client.com")).resolves.toBeUndefined();
+    await expect(clientLogo("https://192.168.0.1/logo.png", "https://client.com")).resolves.toBeUndefined();
+  });
+});
+
+describe("rendering", () => {
+  let photos: Map<string, PhotoRef>;
+  beforeAll(async () => {
+    const png = await sharp({ create: { width: 1600, height: 900, channels: 3, background: "#4a7a8c" } }).png().toBuffer();
+    const url = `data:image/png;base64,${png.toString("base64")}`;
+    photos = new Map(["p1", "p2", "p3", "p4"].map((id) => [id, { url, credit: "Test / wikimedia, BY 4.0" }]));
+  });
+
+  it.each(["en", "ar"] as const)("builds a %s client deck: cover, five introduction slides, the client slides and the closing slide", async (language) => {
+    const file = await renderDeck({ outline: sampleOutline, language, photos, website: "https://example.com", city: "Jeddah", date: new Date(2026, 11, 1) });
+    expect(await slideCount(file)).toBe(1 + 5 + sampleOutline.slides.length + 1);
+  }, 30_000);
+
+  it("names an unknown photo id so Claude can fix the outline", async () => {
+    const outline = { ...sampleOutline, coverPhoto: "photo99" };
+    await expect(renderDeck({ outline, language: "en", photos, website: "https://example.com", city: "Jeddah", date: new Date() })).rejects.toThrow(/photo99/);
+  });
+
+  it("builds the Company Profile without a client part", async () => {
+    const file = await renderProfile({ language: "ar", city: "جدة", date: new Date() });
+    expect(await slideCount(file)).toBe(7);
+  }, 30_000);
+});
+
+describe("approvers", () => {
+  afterEach(() => {
+    delete process.env.PRESENTATION_APPROVERS;
+  });
+
+  it("defaults to the projects and AlHassan mailboxes", () => {
+    expect(isApprover("Projects@applus.com.sa")).toBe(true);
+    expect(isApprover("alhassan.alsayed@applus.com.sa")).toBe(true);
+    expect(isApprover("salesman@applus.com.sa")).toBe(false);
+  });
+
+  it("reads the list from PRESENTATION_APPROVERS", () => {
+    process.env.PRESENTATION_APPROVERS = "a@x.com, b@x.com";
+    expect(isApprover("b@x.com")).toBe(true);
+    expect(isApprover("projects@applus.com.sa")).toBe(false);
+  });
+});

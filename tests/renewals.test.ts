@@ -7,6 +7,7 @@ import {
   prospectDueDate,
   retentionRate,
   selectableYears,
+  leadsYear,
 } from "../src/lib/renewals";
 
 describe("dates", () => {
@@ -29,6 +30,12 @@ describe("dates", () => {
 
   it("offers years from the first year of data to next year", () => {
     expect(selectableYears(new Date(2027, 5, 1))).toEqual([2026, 2027, 2028]);
+  });
+
+  it("opens the Leads page on next year from 1 November", () => {
+    expect(leadsYear(new Date(2026, 9, 31))).toBe(2026);
+    expect(leadsYear(new Date(2026, 10, 1))).toBe(2027);
+    expect(leadsYear(new Date(2027, 0, 1))).toBe(2027);
   });
 });
 

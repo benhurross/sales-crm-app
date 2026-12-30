@@ -18,10 +18,16 @@ test.describe("renewals", () => {
     await expect(page.getByText(`Lead created for ${client}`)).toBeVisible({ timeout: 10_000 });
     await expect(row).toHaveCount(0);
 
-    await page.goto("/leads");
+    // the renewal's policy date is when it is due, 20 days from now
+    const policyYear = new Date(Date.now() + 20 * 86_400_000).getFullYear();
+    await page.goto(`/leads?year=${policyYear}`);
     const lead = page.getByRole("row").filter({ hasText: client }).filter({ hasText: "Pending" });
     await expect(lead).toBeVisible({ timeout: 15_000 });
     await expect(lead).toContainText("Renewal");
+
+    await page.getByLabel("Year").selectOption(String(policyYear - 1));
+    await expect(page.getByRole("row").filter({ hasText: client })).toHaveCount(1);
+    await expect(page.getByRole("row").filter({ hasText: client })).toContainText("Secured");
   });
 
   test("the dashboard and targets switch year", async ({ adminPage: page }) => {

@@ -1,9 +1,10 @@
-import { eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { notifyManagers } from "@/server/wins";
 import { apiError } from "@/server/api-error";
+import { leadInYear } from "@/server/years";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
@@ -31,9 +32,11 @@ export async function GET(request: Request) {
     .leftJoin(schema.producer, eq(schema.lead.producerId, schema.producer.id))
     .leftJoin(schema.insuranceCompany, eq(schema.lead.currentInsurerId, schema.insuranceCompany.id));
 
-  const rows = producerFilter
-    ? await query.where(eq(schema.lead.producerId, producerFilter))
-    : await query;
+  const year = Number(new URL(request.url).searchParams.get("year"));
+  const rows = await query.where(and(
+    producerFilter ? eq(schema.lead.producerId, producerFilter) : undefined,
+    year ? leadInYear(year) : undefined,
+  ));
 
   return Response.json(rows);
 }

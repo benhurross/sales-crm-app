@@ -43,7 +43,7 @@ test.describe("auth flow", () => {
   });
 
   test("protects /leads from unauthenticated access", async ({ page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page).toHaveURL(/\/sign-in/);
   });
 

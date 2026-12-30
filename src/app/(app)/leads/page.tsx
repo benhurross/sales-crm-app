@@ -1,8 +1,8 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LegacyColumnDef } from "@tanstack/react-table/legacy";
-import { Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Presentation, Search, Trash2, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -10,12 +10,15 @@ import { toast } from "sonner";
 import { useCurrentUser } from "@/components/app-shell/current-user";
 import { DataTable } from "@/components/data-table";
 import { PageHeader } from "@/components/page-header";
+import { useYear, YearSelect } from "@/components/year-select";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { formatAmount, formatDate } from "@/lib/format";
 import { hasRole } from "@/lib/permissions";
+import { leadsYear } from "@/lib/renewals";
+import { PresentationDialog, type PresentationLead } from "../presentations/presentation-dialog";
 import { LeadFormDialog, type LeadFormValues } from "./lead-form";
 
 interface Lead {
@@ -45,7 +48,6 @@ interface Lead {
 export default function LeadsPage() {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
   const t = useTranslations("leads");
   const tc = useTranslations("common");
   const ts = useTranslations("status");
@@ -53,11 +55,14 @@ export default function LeadsPage() {
   const tCob = useTranslations("cob");
   const locale = useLocale();
 
+  const searchParams = useSearchParams();
+  const [year, setYear] = useYear(() => Number(searchParams.get("year")) || leadsYear(new Date()));
   const [search, setSearch] = useState("");
   const [rowSelection, setRowSelection] = useState<Record<string, true>>({});
   const [formOpen, setFormOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [convertDefaults, setConvertDefaults] = useState<Partial<LeadFormValues> | null>(null);
+  const [presentationLead, setPresentationLead] = useState<PresentationLead | null>(null);
 
   const convertProspectId = searchParams.get("convertProspect");
 
@@ -81,8 +86,9 @@ export default function LeadsPage() {
   }, [convertProspectId]);
 
   const { data: leads = [], isLoading } = useQuery<Lead[]>({
-    queryKey: ["leads"],
-    queryFn: () => fetch("/api/leads").then((r) => r.json()),
+    queryKey: ["leads", year],
+    queryFn: () => fetch(`/api/leads?year=${year}`).then((r) => r.json()),
+    placeholderData: keepPreviousData,
   });
 
   const saveMutation = useMutation({
@@ -226,10 +232,20 @@ export default function LeadsPage() {
       {
         id: "actions",
         header: "",
-        size: 80,
+        size: 110,
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              title={t("createPresentation")}
+              aria-label={t("createPresentation")}
+              onClick={() => setPresentationLead(row.original)}
+            >
+              <Presentation className="size-3.5" />
+            </Button>
             <Button variant="ghost" size="icon" className="size-7" title={tc("edit")} aria-label={tc("edit")} onClick={() => openEdit(row.original)}>
               <Pencil className="size-3.5" />
             </Button>
@@ -249,8 +265,10 @@ export default function LeadsPage() {
     ];
   }, [deleteMutation, t, tc, ts, tRfq, tCob, locale]);
 
+  // a lead added to a future year's list belongs to that year until the salesman sets its date
+  const newLeadDefaults = year > new Date().getFullYear() ? { policyDate: `${year}-01-01` } : {};
   const editDefaults: Partial<LeadFormValues> | undefined = convertDefaults
-    ? convertDefaults
+    ? { ...newLeadDefaults, ...convertDefaults }
     : editingLead
     ? {
         prospectName: editingLead.prospectName,
@@ -271,7 +289,7 @@ export default function LeadsPage() {
         quoteTimestamp: editingLead.quoteTimestamp ?? "",
         comments: editingLead.comments ?? "",
       }
-    : undefined;
+    : newLeadDefaults;
 
   return (
     <div className="space-y-4">
@@ -284,6 +302,7 @@ export default function LeadsPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
+        <YearSelect value={year} onChange={(y) => { setYear(y); setRowSelection({}); }} />
         <div className="relative">
           <Search className="absolute start-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input placeholder={t("search")} className="h-9 w-56 ps-8" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -318,6 +337,7 @@ export default function LeadsPage() {
         />
       )}
 
+      <PresentationDialog lead={presentationLead} onClose={() => setPresentationLead(null)} />
       <LeadFormDialog
         open={formOpen}
         onOpenChange={(o) => { if (!o) closeForm(); }}

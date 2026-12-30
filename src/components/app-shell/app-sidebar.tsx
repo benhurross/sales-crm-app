@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +12,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -25,6 +27,13 @@ export function AppSidebar() {
   const active = activeHref(groups, pathname);
   const t = useTranslations("nav");
   const rtl = useLocale() === "ar";
+  // decks awaiting an approver's review; zero for everyone else
+  const { data: presentations } = useQuery<{ pending: number }>({
+    queryKey: ["presentations"],
+    queryFn: () => fetch("/api/presentations").then((r) => r.json()),
+    refetchInterval: 60_000,
+  });
+  const badges: Record<string, number | undefined> = { presentations: presentations?.pending };
 
   return (
     <Sidebar collapsible="icon" side={rtl ? "right" : "left"}>
@@ -60,6 +69,11 @@ export function AppSidebar() {
                       <span>{t(item.key)}</span>
                     </Link>
                   </SidebarMenuButton>
+                  {!!badges[item.key] && (
+                    <SidebarMenuBadge className="bg-amber-500 rtl:right-auto rtl:left-1 text-white peer-data-[active=true]/menu-button:text-white" aria-label={t("pendingReview", { count: badges[item.key]! })}>
+                      {badges[item.key]}
+                    </SidebarMenuBadge>
+                  )}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

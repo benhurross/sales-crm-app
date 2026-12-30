@@ -57,6 +57,13 @@
       "when": 1798552973092,
       "tag": "0007_renewals_and_yearly_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798612603895,
+      "tag": "0008_presentations",
+      "breakpoints": true
     }
   ]
 }

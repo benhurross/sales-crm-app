@@ -5,8 +5,8 @@ import { useState } from "react";
 import { selectableYears } from "@/lib/renewals";
 
 /** The calendar year a page shows: production and targets by policy year. */
-export function useYear() {
-  return useState(() => new Date().getFullYear());
+export function useYear(initial = () => new Date().getFullYear()) {
+  return useState(initial);
 }
 
 export function YearSelect({ value, onChange }: { value: number; onChange: (year: number) => void }) {

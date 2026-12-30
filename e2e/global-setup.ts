@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -105,6 +106,16 @@ export default async function globalSetup() {
     (${producerMap["J-1"]}, 'Prospect Alpha', '100000', 'January', 'General'),
     (${producerMap["R-1"]}, 'Prospect Beta', '200000', 'February', 'Medical')
   `);
+
+  // decks awaiting approval for Acme Corp, one language for each browser's run
+  const decks = await db.execute(sql`
+    INSERT INTO presentation (lead_id, language, status, brief, requested_by)
+    SELECT id, lang::deck_language, 'review', '{}'::jsonb, ${userMap["salesman1@test.com"]}
+    FROM lead, unnest(ARRAY['en', 'ar']) AS lang WHERE prospect_name = 'Acme Corp'
+    RETURNING id
+  `);
+  await mkdir("storage-e2e/presentations", { recursive: true });
+  for (const { id } of decks.rows) await writeFile(`storage-e2e/presentations/${id}-draft.pptx`, "test deck");
 
   await db.$client.end();
 }

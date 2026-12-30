@@ -2,14 +2,14 @@ import { test, expect } from "./fixtures.js";
 
 test.describe("leads CRUD", () => {
   test("displays leads table with seeded data", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("heading", { name: "Leads" })).toBeVisible();
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("cell", { name: /acme/i }).first()).toBeVisible();
   });
 
   test("creates a new lead", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: /add lead/i }).click();
     const form = page.getByRole("dialog");
@@ -27,11 +27,11 @@ test.describe("leads CRUD", () => {
   });
 
   test("edits an existing lead", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
 
     const row = page.getByRole("row").filter({ hasText: "Beta Industries" });
-    await row.getByRole("button").first().click();
+    await row.getByRole("button", { name: "Edit" }).click();
     const form = page.getByRole("dialog");
     await expect(form).toBeVisible();
 
@@ -43,7 +43,7 @@ test.describe("leads CRUD", () => {
   });
 
   test("filters leads by status from the column header", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Filter Status" }).click();
@@ -60,7 +60,7 @@ test.describe("leads CRUD", () => {
   });
 
   test("filters leads by producer from the column header", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     const producerCells = page.locator("tbody tr td:nth-child(2)");
     const name = (await producerCells.first().textContent())!;
@@ -74,7 +74,7 @@ test.describe("leads CRUD", () => {
   });
 
   test("searches leads by prospect name", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     const searchInput = page.getByPlaceholder(/search/i);
     if (await searchInput.isVisible()) {
@@ -84,7 +84,7 @@ test.describe("leads CRUD", () => {
   });
 
   test("shows all leads in one scrollable table with the Main Data columns", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     const header = page.locator("thead");
     await expect(header).toBeVisible({ timeout: 15_000 });
     for (const title of ["Producer", "Prospect Name", "Start Working Date", "RFQ Type", "COB", "BOR", "Quoted", "Status", "Estimated Premium", "Commission", "Current Insurer"])
@@ -93,7 +93,7 @@ test.describe("leads CRUD", () => {
   });
 
   test("table has fixed headers", async ({ adminPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     const table = page.getByRole("table");
     await expect(table).toBeVisible({ timeout: 15_000 });
     const header = table.locator("thead");

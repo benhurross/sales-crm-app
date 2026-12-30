@@ -27,7 +27,7 @@ test.describe("RBAC data isolation", () => {
   });
 
   test("manager sees all leads", async ({ managerPage: page }) => {
-    await page.goto("/leads");
+    await page.goto(`/leads?year=${new Date().getFullYear()}`);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("cell", { name: /delta/i }).first()).toBeVisible();
   });

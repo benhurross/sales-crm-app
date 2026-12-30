@@ -32,7 +32,9 @@
     "salesmen": "Salesmen",
     "settings": "Settings",
     "toggleSidebar": "Toggle sidebar",
-    "renewals": "Renewals"
+    "renewals": "Renewals",
+    "presentations": "Presentations",
+    "pendingReview": "{count, plural, one {# deck awaits review} other {# decks await review}}"
   },
   "theme": {
     "toggle": "Toggle theme",
@@ -142,7 +144,7 @@
     "funnelQuoted": "Quoted",
     "funnelSecured": "Secured",
     "monthlyTitle": "Monthly Premium by Status",
-    "monthlySubtitle": "Estimated premium by the month work started",
+    "monthlySubtitle": "Estimated premium by policy month",
     "winsTitle": "Recent Wins",
     "winsSubtitle": "Celebrate the team's latest secured deals",
     "leaderboardTitle": "Producer Leaderboard",
@@ -232,7 +234,8 @@
     "colQuoteDate": "Quote Date",
     "colComments": "Comments",
     "selectAll": "Select all rows",
-    "colPolicyDate": "Policy Date"
+    "colPolicyDate": "Policy Date",
+    "createPresentation": "Create presentation"
   },
   "leadForm": {
     "prospectName": "Prospect Name",
@@ -403,7 +406,10 @@
     "cannotDeleteSelf": "You cannot delete your own account.",
     "producerHasRecords": "Cannot delete: this salesman still has {leads} leads and {prospects} prospects. Reassign them first.",
     "pdfFailed": "PDF export failed: {reason}",
-    "alreadyStarted": "Work on this renewal has already started."
+    "alreadyStarted": "Work on this renewal has already started.",
+    "presentationsDisabled": "Presentations are not set up on the server yet.",
+    "presentationExists": "A presentation in this language already exists for this lead.",
+    "pptxRequired": "Upload a PowerPoint (.pptx) file of up to 50 MB."
   },
   "export": {
     "company": "AP Plus Insurance Brokerage",
@@ -518,5 +524,54 @@
       "winBack": "Win-back",
       "prospect": "Prospect"
     }
+  },
+  "presentations": {
+    "title": "Presentations",
+    "description": "Client proposal decks. Download a deck once it is approved.",
+    "descriptionApprover": "Review each deck, upload an improved version if needed, then approve it for the salesman.",
+    "createTitle": "Create presentation",
+    "createDescription": "Claude reads {client}'s website and writes a proposal deck after the AP Plus introduction. An approver reviews it before you can download it.",
+    "languages": "Language",
+    "language": {
+      "en": "English",
+      "ar": "Arabic"
+    },
+    "oneEach": "One deck per language. Choose both for an English and an Arabic deck.",
+    "alreadyCreated": "(already created)",
+    "website": "Client website",
+    "noWebsite": "No website? Download the ready-made AP Plus Company Profile instead.",
+    "invalidWebsite": "Enter the full address, starting with https://",
+    "industry": "Industry",
+    "locations": "Locations",
+    "currentCover": "Current insurance (if known)",
+    "needs": "Insurance needs",
+    "notes": "Notes for the deck",
+    "disabled": "Presentations are not set up on the server yet. Ask your administrator.",
+    "generate": "Generate",
+    "generating": "Building the deck for {client}. It takes a few minutes, then goes to review.",
+    "open": "Open",
+    "downloadProfile": "Company Profile ({language})",
+    "colRequested": "Requested",
+    "colClient": "Client",
+    "colProducer": "Salesman",
+    "colLanguage": "Language",
+    "colStatus": "Status",
+    "colReviewedBy": "Approved by",
+    "colTokens": "Tokens",
+    "status": {
+      "generating": "Generating",
+      "failed": "Failed",
+      "review": "Awaiting approval",
+      "approved": "Approved"
+    },
+    "improved": "Improved",
+    "download": "Download",
+    "upload": "Upload improved",
+    "uploadHint": "Upload your improved version; it replaces the draft",
+    "approve": "Approve",
+    "approved": "Approved. The salesman can now download it.",
+    "uploaded": "Improved version uploaded.",
+    "awaitingApproval": "Awaiting approval",
+    "retry": "Try again"
   }
 }
