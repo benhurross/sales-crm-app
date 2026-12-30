@@ -98,6 +98,7 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
     description:
       "Searches free-licensed photos (Openverse, mostly Wikimedia Commons). Returns each photo's id, title and credit, followed by its thumbnails in the same order. Use short English queries such as 'Riyadh skyline', 'hospital ward' or 'container port'.",
     inputSchema: z.object({ query: z.string().min(2).max(80) }),
+    eager_input_streaming: true,
     run: async ({ query }) => {
       if (++searches > PHOTO_SEARCHES) throw new Error("No more photo searches are allowed. Use the photos already found.");
       const results = await searchPhotos(query);
@@ -119,13 +120,17 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
     name: "build_presentation",
     description: "Builds the PowerPoint deck from the outline. Returns an error to fix if a photo cannot be used or the outline is invalid.",
     inputSchema: outlineSchema,
+    // the outline is long; stream it as it is written. The runner validates it against the schema before run().
+    eager_input_streaming: true,
     run: async (outline) => {
       file = await renderDeck({ outline, language, photos, website: brief.website, city, date: new Date() });
       return `Built ${outline.slides.length} client slides.`;
     },
   });
 
+  // streamed: a turn that writes the whole outline can run longer than a plain request may
   const runner = client.beta.messages.toolRunner({
+    stream: true,
     model: MODEL,
     max_tokens: 32000,
     max_iterations: 25,
@@ -149,7 +154,8 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
   let inputTokens = 0;
   let outputTokens = 0;
   let last: Anthropic.Beta.BetaMessage | undefined;
-  for await (const message of runner) {
+  for await (const stream of runner) {
+    const message = await stream.finalMessage();
     last = message;
     const u = message.usage;
     inputTokens += u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
