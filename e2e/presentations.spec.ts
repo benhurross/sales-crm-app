@@ -7,7 +7,7 @@ test.describe("presentations", () => {
     await page.goto(`/leads?year=${year}`);
     await page.getByRole("row").filter({ hasText: "Beta Industries" }).getByRole("button", { name: "Create presentation" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("No website?")).toBeVisible();
+    await expect(dialog.getByText("No content or website?")).toBeVisible();
     const profile = dialog.getByRole("link", { name: "Company Profile (English)" });
     await expect(profile).toBeVisible();
 
@@ -18,6 +18,24 @@ test.describe("presentations", () => {
     await dialog.getByLabel("Client website").fill("https://example.com");
     await expect(dialog.getByText("not set up on the server")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Generate" })).toBeDisabled();
+  });
+
+  test("with the salesman's own content, no website is needed", async ({ salesmanPage: page }) => {
+    await page.goto(`/leads?year=${year}`);
+    await page.getByRole("row").filter({ hasText: "Beta Industries" }).getByRole("button", { name: "Create presentation" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Content for the deck").fill("Beta Industries runs two factories in Dammam.");
+    await expect(dialog.getByText("uses the AP Plus colors")).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /Company Profile/ })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Generate" })).toBeVisible();
+    await expect(dialog.getByLabel("Industry")).toHaveCount(0);
+
+    await dialog.getByLabel("Content for the deck").fill("");
+    await dialog.locator('input[type="file"]').setInputFiles({ name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from("Two factories in Dammam.") });
+    await expect(dialog.getByText("brief.txt")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Generate" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Remove file" }).click();
+    await expect(dialog.getByRole("link", { name: "Company Profile (English)" })).toBeVisible();
   });
 
   test("a salesman downloads a deck only after an approver approves it", async ({ salesmanPage, managerPage }, testInfo) => {

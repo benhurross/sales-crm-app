@@ -408,6 +408,7 @@
     "pdfFailed": "PDF export failed: {reason}",
     "alreadyStarted": "Work on this renewal has already started.",
     "presentationsDisabled": "Presentations are not set up on the server yet.",
+    "contentFile": "Upload a Word (.docx), PDF or text file of up to 10 MB with readable text.",
     "presentationExists": "A presentation in this language already exists for this lead.",
     "pptxRequired": "Upload a PowerPoint (.pptx) file of up to 50 MB."
   },
@@ -530,7 +531,7 @@
     "description": "Client proposal decks. Download a deck once it is approved.",
     "descriptionApprover": "Review each deck, upload an improved version if needed, then approve it for the salesman.",
     "createTitle": "Create presentation",
-    "createDescription": "Claude reads {client}'s website and writes a proposal deck after the AP Plus introduction. An approver reviews it before you can download it.",
+    "createDescription": "Paste or upload what you know about {client}, and Claude lays it out as a proposal deck after the AP Plus introduction. Without content, Claude researches the client's website instead. An approver reviews the deck before you can download it.",
     "languages": "Language",
     "language": {
       "en": "English",
@@ -539,7 +540,7 @@
     "oneEach": "One deck per language. Choose both for an English and an Arabic deck.",
     "alreadyCreated": "(already created)",
     "website": "Client website",
-    "noWebsite": "No website? Download the ready-made AP Plus Company Profile instead.",
+    "noWebsite": "No content or website? Download the ready-made AP Plus Company Profile instead.",
     "invalidWebsite": "Enter the full address, starting with https://",
     "industry": "Industry",
     "locations": "Locations",
@@ -572,6 +573,14 @@
     "approved": "Approved. The salesman can now download it.",
     "uploaded": "Improved version uploaded.",
     "awaitingApproval": "Awaiting approval",
-    "retry": "Try again"
+    "retry": "Try again",
+    "content": "Content for the deck",
+    "contentPlaceholder": "The client's business, sites, current insurers and renewal dates, the risks you see, the covers you propose and their premiums.",
+    "uploadContent": "Upload a file",
+    "contentTypes": "Word, PDF or text",
+    "removeFile": "Remove file",
+    "contentHint": "Fastest and cheapest. Claude uses only this content and adds no facts or figures of its own.",
+    "websiteOptional": "Client website (optional, for its colors and logo)",
+    "noWebsiteColors": "Without a website the deck uses the AP Plus colors."
   }
 }

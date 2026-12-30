@@ -28,7 +28,8 @@ interface DeckBase {
 export interface DeckInput extends DeckBase {
   outline: Outline;
   photos: Map<string, PhotoRef>;
-  website: string;
+  /** The client's website; its logo is used only from that domain. */
+  website?: string;
 }
 
 type PptSlide = ReturnType<pptxgen["addSlide"]>;
@@ -844,7 +845,7 @@ export async function renderDeck(input: DeckInput): Promise<Buffer> {
     photos: input.photos,
     footerText: `${outline.clientName}  |  ${outline.title}  |  ${copy.confidential}`,
     client: themeFrom(outline.colors.primary, outline.colors.accent),
-    clientLogo: outline.clientLogoUrl ? await clientLogo(outline.clientLogoUrl, input.website).catch(() => undefined) : undefined,
+    clientLogo: outline.clientLogoUrl && input.website ? await clientLogo(outline.clientLogoUrl, input.website).catch(() => undefined) : undefined,
     fonts: FONTS[language],
     page: 0,
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Sparkles } from "lucide-react";
+import { Download, Paperclip, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -27,8 +27,8 @@ export const profileUrl = (language: Language, city?: string) =>
   `/api/presentations/profile?language=${language}${city ? `&city=${encodeURIComponent(city)}` : ""}`;
 
 /**
- * Asks about the client before Claude builds its deck. Without a website there is nothing to research,
- * so the salesman downloads the ready-made Company Profile instead.
+ * Asks about the client before Claude builds its deck. With the salesman's own content Claude only lays it out;
+ * with just a website it researches the client. With neither, the salesman downloads the ready-made Company Profile.
  */
 export function PresentationDialog({ lead, onClose }: { lead: PresentationLead | null; onClose: () => void }) {
   return (
@@ -44,7 +44,8 @@ function DialogBody({ lead, onClose }: { lead: PresentationLead; onClose: () => 
   const router = useRouter();
   const queryClient = useQueryClient();
   const [languages, setLanguages] = useState<Language[]>(["en"]);
-  const [form, setForm] = useState({ website: "", industry: "", locations: "", currentCover: "", needs: "", notes: "" });
+  const [form, setForm] = useState({ content: "", website: "", industry: "", locations: "", currentCover: "", needs: "", notes: "" });
+  const [file, setFile] = useState<File | null>(null);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const { data } = useQuery<PresentationList>({
@@ -56,14 +57,18 @@ function DialogBody({ lead, onClose }: { lead: PresentationLead; onClose: () => 
   const chosen = languages.filter((l) => !taken.has(l));
   const website = form.website.trim();
   const validWebsite = /^https?:\/\/\S+\.\S+/.test(website);
+  const hasContent = Boolean(form.content.trim() || file);
+  // research needs a website; content needs none, but a website given must be valid
+  const canGenerate = hasContent ? !website || validWebsite : validWebsite;
 
   const generate = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/presentations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId: lead.id, languages: chosen, ...form, website }),
-      });
+      const body = new FormData();
+      body.set("leadId", String(lead.id));
+      chosen.forEach((l) => body.append("languages", l));
+      Object.entries({ ...form, website }).forEach(([k, v]) => body.set(k, v));
+      if (file) body.set("file", file);
+      const res = await fetch("/api/presentations", { method: "POST", body });
       if (!res.ok) throw new Error((await res.json()).error || tc("failed"));
     },
     onSuccess: () => {
@@ -99,13 +104,41 @@ function DialogBody({ lead, onClose }: { lead: PresentationLead; onClose: () => 
         </div>
 
         <div className="grid gap-1.5">
-          <Label htmlFor="website">{t("website")}</Label>
+          <Label htmlFor="content">{t("content")}</Label>
+          <Textarea id="content" rows={6} placeholder={t("contentPlaceholder")} value={form.content} onChange={set("content")} />
+          <div className="flex items-center gap-2">
+            {file ? (
+              <span className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
+                <Paperclip className="size-3.5 shrink-0" />
+                <span className="truncate">{file.name}</span>
+                <button type="button" aria-label={t("removeFile")} className="text-muted-foreground hover:text-foreground" onClick={() => setFile(null)}>
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ) : (
+              <Button variant="outline" size="sm" asChild>
+                <label>
+                  <Paperclip className="size-4" />
+                  {t("uploadContent")}
+                  <input type="file" accept=".docx,.pdf,.txt" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                </label>
+              </Button>
+            )}
+            <span className="text-xs text-muted-foreground">{t("contentTypes")}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("contentHint")}</p>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="website">{hasContent ? t("websiteOptional") : t("website")}</Label>
           <Input id="website" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
-          {!website && <p className="text-xs text-muted-foreground">{t("noWebsite")}</p>}
+          {!website && <p className="text-xs text-muted-foreground">{hasContent ? t("noWebsiteColors") : t("noWebsite")}</p>}
           {website && !validWebsite && <p className="text-xs text-destructive">{t("invalidWebsite")}</p>}
         </div>
 
-        {validWebsite && (
+        {canGenerate && data && !data.enabled && <p className="text-sm text-destructive">{t("disabled")}</p>}
+
+        {validWebsite && !hasContent && (
           <>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-1.5">
@@ -129,7 +162,6 @@ function DialogBody({ lead, onClose }: { lead: PresentationLead; onClose: () => 
               <Label htmlFor="notes">{t("notes")}</Label>
               <Textarea id="notes" rows={2} value={form.notes} onChange={set("notes")} />
             </div>
-            {data && !data.enabled && <p className="text-sm text-destructive">{t("disabled")}</p>}
           </>
         )}
       </div>
@@ -138,12 +170,12 @@ function DialogBody({ lead, onClose }: { lead: PresentationLead; onClose: () => 
         <Button variant="outline" onClick={onClose}>
           {tc("cancel")}
         </Button>
-        {validWebsite ? (
+        {canGenerate ? (
           <Button disabled={!chosen.length || !data?.enabled || generate.isPending} onClick={() => generate.mutate()}>
             <Sparkles className="size-4" />
             {t("generate")}
           </Button>
-        ) : (
+        ) : hasContent ? null : (
           languages.map((l) => (
             <Button key={l} asChild>
               <a href={profileUrl(l, lead.city)} download>

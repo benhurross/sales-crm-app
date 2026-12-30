@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { apiError } from "@/server/api-error";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
+import { fileText, MAX_CONTENT } from "@/server/presentations/content";
 import type { Brief } from "@/server/presentations/generate";
 import { failStaleGenerations, generationEnabled, isApprover, runGeneration } from "@/server/presentations/store";
 import { getSession } from "@/server/session";
@@ -68,15 +69,26 @@ export async function POST(request: Request) {
   if (!session) return apiError(request, "unauthorized", 401);
   if (!generationEnabled()) return apiError(request, "presentationsDisabled", 503);
 
-  const body = await request.json();
-  const languages: ("en" | "ar")[] = (body.languages ?? []).filter((l: string) => l === "en" || l === "ar");
-  const website = String(body.website ?? "").trim();
-  if (!body.leadId || !languages.length || !/^https?:\/\/\S+\.\S+/.test(website)) return apiError(request, "missingFields", 400);
+  const form = await request.formData();
+  const field = (name: string) => String(form.get(name) ?? "").trim();
+  const languages = form.getAll("languages").filter((l): l is "en" | "ar" => l === "en" || l === "ar");
+  const website = field("website");
+  if (website && !/^https?:\/\/\S+\.\S+/.test(website)) return apiError(request, "missingFields", 400);
+
+  // the salesman's own content, pasted and/or uploaded; with it Claude only lays the deck out
+  const file = form.get("file");
+  let uploaded: string | undefined;
+  if (file instanceof File && file.size) {
+    uploaded = file.size <= 10 * 1024 * 1024 ? await fileText(file).catch(() => undefined) : undefined;
+    if (!uploaded?.trim()) return apiError(request, "contentFile", 400);
+  }
+  const content = [field("content"), uploaded?.trim()].filter(Boolean).join("\n\n").slice(0, MAX_CONTENT) || undefined;
+  if (!field("leadId") || !languages.length || !(website || content)) return apiError(request, "missingFields", 400);
 
   const [lead] = await db
     .select({ id: schema.lead.id, producerId: schema.lead.producerId, client: schema.lead.prospectName, cob: schema.lead.cob })
     .from(schema.lead)
-    .where(eq(schema.lead.id, Number(body.leadId)));
+    .where(eq(schema.lead.id, Number(field("leadId"))));
   if (!lead) return apiError(request, "notFound", 404);
   const producerId = await ownProducer(session.user);
   if (producerId !== undefined && producerId !== lead.producerId) return apiError(request, "forbidden", 403);
@@ -88,16 +100,17 @@ export async function POST(request: Request) {
     .where(and(eq(schema.presentation.leadId, lead.id), inArray(schema.presentation.language, languages)));
   if (existing.some((p) => p.status !== "failed")) return apiError(request, "presentationExists", 409);
 
-  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 600) : undefined);
+  const text = (name: string) => field(name).slice(0, 600) || undefined;
   const brief: Brief = {
     clientName: lead.client,
-    website,
+    website: website || undefined,
     lineOfBusiness: lead.cob,
-    industry: text(body.industry),
-    locations: text(body.locations),
-    currentCover: text(body.currentCover),
-    needs: text(body.needs),
-    notes: text(body.notes),
+    content,
+    industry: text("industry"),
+    locations: text("locations"),
+    currentCover: text("currentCover"),
+    needs: text("needs"),
+    notes: text("notes"),
   };
 
   const ids: number[] = [];
