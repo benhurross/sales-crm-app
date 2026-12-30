@@ -24,7 +24,25 @@ export interface GeneratedDeck {
 }
 
 const MODEL = "claude-opus-5-6";
-const PHOTO_SEARCHES = 8;
+const PHOTO_SEARCHES = 4;
+const BUILD_ATTEMPTS = 2;
+
+/** Claude Opus 5.6 prices in US dollars per million tokens, and per web search. */
+const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20, search: 0.01 };
+
+/** The most one deck may cost before generation stops: `PRESENTATION_MAX_USD`, default 1.50. */
+const costLimit = () => Number(process.env.PRESENTATION_MAX_USD) || 1.5;
+
+/** A generation that stopped; it carries what it had already spent. */
+export class GenerationError extends Error {
+  constructor(
+    message: string,
+    readonly inputTokens: number,
+    readonly outputTokens: number,
+  ) {
+    super(message);
+  }
+}
 
 /** The brief from AP Plus, followed by how the deck is built. */
 const SYSTEM = `You are an insurance expert in Saudi market and a marketing executive with decades of marketing and messaging experience. I want you to create a presentation that tells a story, and gives solution to clients with various insurance needs based on their industry they belong. Use icons or images relevant to the content. Use color theme based on the given client website URL. Use combinations of these fonts: IBM Plex Sans and Serif, Plus Jakarta Sans and their typescripts families. And it should be region relevant (Saudi Arabia).
@@ -37,6 +55,7 @@ How this deck is made:
 - Write amounts in Saudi riyals as "SAR 10M".
 - Pick the client's brand colors from its website: primary is the main brand color, accent the second. If the site has no clear colors, use a deep teal and a warm gold.
 - If the website shows the client's logo as a png, jpg or svg file on the client's own domain, give its full URL as clientLogoUrl.
+- Research is limited to 4 web searches, 3 page fetches and 4 photo searches. Use only what you need, then build the deck.
 - Use find_photos for the cover photo and for 2 to 4 other slides. Choose photos that fit the client's industry and Saudi Arabia. Look at the thumbnails and skip any that are blurry, show people's faces up close, show other companies' brands, or do not fit. Use only ids that find_photos returned.
 - Use icons on card slides, charts only for real figures with a source, and vary the slide types.
 - When the outline is ready, call build_presentation once. If it returns an error, fix the outline and call it again. Then reply with one short sentence.
@@ -62,7 +81,7 @@ interface OpenverseImage {
 
 async function searchPhotos(query: string): Promise<OpenverseImage[]> {
   const url = new URL("https://api.openverse.org/v1/images/");
-  url.search = new URLSearchParams({ q: query, license_type: "commercial,modification", page_size: "6", mature: "false" }).toString();
+  url.search = new URLSearchParams({ q: query, license_type: "commercial,modification", page_size: "5", mature: "false" }).toString();
   const res = await fetch(url, { headers: { "User-Agent": "presentation-builder/1.0" }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`Photo search failed (${res.status}). Try a different query.`);
   const body = (await res.json()) as { results: OpenverseImage[] };
@@ -91,6 +110,7 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
   const client = new Anthropic();
   const photos = new Map<string, PhotoRef>();
   let searches = 0;
+  let buildFailures = 0;
   let file: Buffer | undefined;
 
   const findPhotos = betaZodTool({
@@ -123,7 +143,13 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
     // the outline is long; stream it as it is written. The runner validates it against the schema before run().
     eager_input_streaming: true,
     run: async (outline) => {
-      file = await renderDeck({ outline, language, photos, website: brief.website, city, date: new Date() });
+      try {
+        file = await renderDeck({ outline, language, photos, website: brief.website, city, date: new Date() });
+      } catch (err) {
+        buildFailures++;
+        console.error("build_presentation failed:", err);
+        throw err;
+      }
       return `Built ${outline.slides.length} client slides.`;
     },
   });
@@ -132,7 +158,8 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
   const runner = client.beta.messages.toolRunner({
     stream: true,
     model: MODEL,
-    max_tokens: 32000,
+    // thinking and the full outline share this; the model allows up to 128K
+    max_tokens: 64000,
     max_iterations: 25,
     thinking: { type: "adaptive" },
     output_config: { effort: "medium" },
@@ -143,8 +170,9 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
     cache_control: { type: "ephemeral" },
     system: SYSTEM,
     tools: [
-      { type: "web_search_20260318", name: "web_search", max_uses: 6, user_location: { type: "approximate", country: "SA" } },
-      { type: "web_fetch_20260318", name: "web_fetch", max_uses: 5 },
+      { type: "web_search_20260318", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "SA" } },
+      // a page's text is capped, so one large website cannot fill the conversation
+      { type: "web_fetch_20260318", name: "web_fetch", max_uses: 3, max_content_tokens: 12000 },
       findPhotos,
       build,
     ],
@@ -153,17 +181,37 @@ export async function generateDeck(brief: Brief, language: DeckLanguage, city: s
 
   let inputTokens = 0;
   let outputTokens = 0;
+  let cost = 0;
+  const stop = (message: string) => new GenerationError(`${message} Spent about US$${cost.toFixed(2)}.`, inputTokens, outputTokens);
   let last: Anthropic.Beta.BetaMessage | undefined;
-  for await (const stream of runner) {
-    const message = await stream.finalMessage();
-    last = message;
-    const u = message.usage;
-    inputTokens += u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-    outputTokens += u.output_tokens;
+  try {
+    for await (const stream of runner) {
+      const message = await stream.finalMessage();
+      last = message;
+      const u = message.usage;
+      inputTokens += u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+      outputTokens += u.output_tokens;
+      cost +=
+        (u.input_tokens * PRICE.input + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead + u.output_tokens * PRICE.output) / 1e6 +
+        (u.server_tool_use?.web_search_requests ?? 0) * PRICE.search;
+      console.log(`Presentation turn ${message.stop_reason}: ${u.output_tokens} output tokens, US$${cost.toFixed(2)} so far`);
+      if (file) break;
+      if (cost > costLimit()) throw stop(`Stopped at the US$${costLimit().toFixed(2)} cost limit before the deck was built.`);
+      if (buildFailures >= BUILD_ATTEMPTS) throw stop(`Building the deck failed ${buildFailures} times; see the server log.`);
+    }
+  } catch (err) {
+    if (err instanceof GenerationError) throw err;
+    throw stop(err instanceof Error ? err.message : String(err));
   }
   if (!file) {
-    const reason = last?.stop_reason === "refusal" ? "Claude declined to write this deck." : "Claude finished without building the deck.";
-    throw new Error(reason);
+    const said = last?.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" ").trim().slice(0, 300);
+    const reason =
+      last?.stop_reason === "refusal"
+        ? "Claude declined to write this deck."
+        : last?.stop_reason === "max_tokens"
+          ? "Claude ran out of output tokens before building the deck."
+          : `Claude finished without building the deck (stop reason: ${last?.stop_reason ?? "none"}).`;
+    throw stop(said ? `${reason} Claude said: ${said}` : reason);
   }
   return { file, inputTokens, outputTokens };
 }

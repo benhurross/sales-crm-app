@@ -3,7 +3,7 @@ import path from "node:path";
 import { and, eq, lt } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import { generateDeck, type Brief } from "./generate";
+import { GenerationError, generateDeck, type Brief } from "./generate";
 
 const DEFAULT_APPROVERS = "projects@applus.com.sa,alhassan.alsayed@applus.com.sa";
 
@@ -55,7 +55,13 @@ export async function runGeneration(id: number) {
     const message = err instanceof Error ? err.message : String(err);
     await db
       .update(schema.presentation)
-      .set({ status: "failed", error: message.slice(0, 500), updatedAt: new Date() })
+      .set({
+        status: "failed",
+        error: message.slice(0, 500),
+        // a failed generation is billed too, so record what it spent
+        ...(err instanceof GenerationError && { inputTokens: err.inputTokens, outputTokens: err.outputTokens }),
+        updatedAt: new Date(),
+      })
       .where(eq(schema.presentation.id, id));
   }
 }

@@ -119,7 +119,10 @@ async function iconAt(ctx: Ctx, slide: PptSlide, name: string, color: string, x:
 async function photo(ctx: Ctx, slide: PptSlide, id: string, b: Box, creditColor = MUTED) {
   const ref = ctx.photos.get(id);
   if (!ref) throw new Error(`Unknown photo id "${id}". Use an id returned by find_photos.`);
-  image(ctx, slide, await croppedPhoto(ref.url, b.w / b.h), b);
+  // a photo host can refuse the server's download; the slide then keeps its plain background
+  const pic = await croppedPhoto(ref.url, b.w / b.h).catch((err) => console.error(`Photo ${ref.url} skipped:`, err));
+  if (!pic) return;
+  image(ctx, slide, pic, b);
   text(ctx, slide, `${ctx.copy.photo}: ${ref.credit}`, { x: b.x, y: b.y + b.h + 0.04, w: b.w, h: 0.2, size: 6.5, color: creditColor, align: "right" });
 }
 
