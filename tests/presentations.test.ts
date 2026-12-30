@@ -10,6 +10,13 @@ import { sampleOutline } from "./fixtures/outline";
 
 const slideCount = async (file: Buffer) => Object.keys((await JSZip.loadAsync(file)).files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length;
 
+/** Every slide's relationships, where PowerPoint keeps hyperlink targets (with & written as &amp;). */
+const slideRels = async (file: Buffer) => {
+  const zip = await JSZip.loadAsync(file);
+  const rels = await Promise.all(Object.keys(zip.files).filter((f) => /^ppt\/slides\/_rels\/.+\.rels$/.test(f)).map((f) => zip.file(f)!.async("string")));
+  return rels.join("\n").replaceAll("&amp;", "&");
+};
+
 describe("outline schema", () => {
   it("accepts a complete outline", () => {
     expect(outlineSchema.safeParse(sampleOutline).success).toBe(true);
@@ -56,7 +63,7 @@ describe("rendering", () => {
   beforeAll(async () => {
     const png = await sharp({ create: { width: 1600, height: 900, channels: 3, background: "#4a7a8c" } }).png().toBuffer();
     const url = `data:image/png;base64,${png.toString("base64")}`;
-    photos = new Map(["p1", "p2", "p3", "p4"].map((id) => [id, { url, credit: "Test / wikimedia, BY 4.0" }]));
+    photos = new Map(["p1", "p2", "p3", "p4"].map((id) => [id, { query: "hospital ward", url, page: "https://commons.wikimedia.org/wiki/File:Test.jpg", credit: "Test / wikimedia, BY 4.0" }]));
   });
 
   it.each(["en", "ar"] as const)("builds a %s client deck: cover, five introduction slides, the client slides and the closing slide", async (language) => {
@@ -64,10 +71,16 @@ describe("rendering", () => {
     expect(await slideCount(file)).toBe(1 + 5 + sampleOutline.slides.length + 1);
   }, 30_000);
 
-  it("builds the deck without the photos it cannot use", async () => {
-    const outline = { ...sampleOutline, coverPhoto: "none", closingPhoto: undefined };
-    const broken = new Map([...photos].map(([id, p]) => [id, { ...p, url: "data:image/png;base64,bm90IGFuIGltYWdl" }]));
-    const file = await renderDeck({ outline, language: "en", photos: broken, website: "https://example.com", city: "Jeddah", date: new Date() });
+  it("links each photo it cannot download, and each photo the search could not find, from a placeholder", async () => {
+    const broken = new Map([...photos].map(([id, p]) => [id, id === "p1" ? { query: "Jeddah skyline" } : { ...p, url: "data:image/png;base64,bm90IGFuIGltYWdl" }]));
+    const file = await renderDeck({ outline: { ...sampleOutline, coverPhoto: "p1" }, language: "en", photos: broken, website: "https://example.com", city: "Jeddah", date: new Date() });
+    const rels = await slideRels(file);
+    expect(rels).toContain("https://commons.wikimedia.org/wiki/File:Test.jpg");
+    expect(rels).toContain("https://openverse.org/search/image?q=Jeddah%20skyline");
+  }, 30_000);
+
+  it("ignores photo ids find_photos never returned", async () => {
+    const file = await renderDeck({ outline: { ...sampleOutline, coverPhoto: "none" }, language: "en", photos, website: "https://example.com", city: "Jeddah", date: new Date() });
     expect(await slideCount(file)).toBe(1 + 5 + sampleOutline.slides.length + 1);
   }, 30_000);
 

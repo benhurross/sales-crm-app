@@ -6,9 +6,17 @@ import { AP_THEME, INK, MUTED, RULE, mix, themeFrom, type Theme } from "./theme"
 
 /** A free-licensed photo found for the deck, credited on its slide. */
 export interface PhotoRef {
-  url: string;
-  credit: string;
+  /** What the photo should show, as Claude searched for it. */
+  query: string;
+  /** Absent when the photo search was unavailable: the slide gets a placeholder linking to a search. */
+  url?: string;
+  /** The photo's own page, where a person can download it. */
+  page?: string;
+  credit?: string;
 }
+
+/** A free-license photo search for the subject, for a person to pick a photo. */
+const photoSearch = (query: string) => `https://openverse.org/search/image?q=${encodeURIComponent(query)}&license_type=commercial,modification`;
 
 interface DeckBase {
   language: DeckLanguage;
@@ -116,10 +124,53 @@ async function iconAt(ctx: Ctx, slide: PptSlide, name: string, color: string, x:
   image(ctx, slide, await icon(name, color), { x, y, w: size, h: size });
 }
 
+/** Downloads a photo for a box; undefined when there is none or its host refuses the server. */
+async function loadPhoto(ref: PhotoRef | undefined, aspect: number) {
+  if (!ref?.url) return undefined;
+  return croppedPhoto(ref.url, aspect).catch((err) => void console.error(`Photo ${ref.url} not downloaded:`, err));
+}
+
+/** The link that lets a person add a photo the server could not: the photo's page, or a search for one. */
+function photoLink(ctx: Ctx, ref: PhotoRef, color: string): pptxgen.TextProps {
+  const url = ref.page ?? ref.url ?? photoSearch(ref.query);
+  const label = ref.page || ref.url ? ctx.copy.placeholder.open : ctx.copy.placeholder.find;
+  return { text: label, options: { hyperlink: { url, tooltip: url }, color, bold: true } };
+}
+
+/** A photo in a box, or a placeholder frame that says what belongs there and links to it. */
 async function photo(ctx: Ctx, slide: PptSlide, id: string, b: Box, creditColor = MUTED) {
   const ref = ctx.photos.get(id)!;
-  image(ctx, slide, await croppedPhoto(ref.url, b.w / b.h), b);
-  text(ctx, slide, `${ctx.copy.photo}: ${ref.credit}`, { x: b.x, y: b.y + b.h + 0.04, w: b.w, h: 0.2, size: 6.5, color: creditColor, align: "right" });
+  const pic = await loadPhoto(ref, b.w / b.h);
+  if (pic) {
+    image(ctx, slide, pic, b);
+    text(ctx, slide, `${ctx.copy.photo}: ${ref.credit}`, { x: b.x, y: b.y + b.h + 0.04, w: b.w, h: 0.2, size: 6.5, color: creditColor, align: "right" });
+    return;
+  }
+  const theme = ctx.client;
+  slide.addShape(ctx.pres.ShapeType.rect, { x: mx(ctx, b.x, b.w), y: b.y, w: b.w, h: b.h, fill: { color: theme.tint }, line: { color: mix(theme.primary, "FFFFFF", 0.5), width: 1, dashType: "dash" } });
+  const icon = 0.5;
+  const top = b.y + b.h / 2 - 0.75;
+  await iconAt(ctx, slide, "image-plus", theme.primary, b.x + (b.w - icon) / 2, top, icon);
+  text(ctx, slide, `${ctx.copy.placeholder.label}: ${ref.query}`, { x: b.x + 0.2, y: top + 0.65, w: b.w - 0.4, h: 0.5, size: 11, color: INK, align: "center" });
+  text(ctx, slide, [photoLink(ctx, ref, theme.primary)], { x: b.x + 0.2, y: top + 1.15, w: b.w - 0.4, h: 0.3, size: 10.5, align: "center" });
+}
+
+/** A full-bleed photo for the cover or the closing slide; without it, a note in the corner links to it. */
+async function backdrop(ctx: Ctx, id: string | undefined, overlay: number) {
+  const ref = id ? ctx.photos.get(id) : undefined;
+  const pic = await loadPhoto(ref, W / H);
+  if (!pic) {
+    const slide = await darkSlide(ctx, ctx.client.dark);
+    if (ref)
+      text(ctx, slide, [{ text: `${ctx.copy.placeholder.label}: ${ref.query}  ` }, photoLink(ctx, ref, "FFFFFF")], { x: W - M - 6, y: 0.5, w: 6, h: 0.3, size: 9, color: SOFT, align: "right" });
+    return slide;
+  }
+  const slide = ctx.pres.addSlide();
+  slide.background = { color: ctx.client.dark };
+  image(ctx, slide, pic, { x: 0, y: 0, w: W, h: H });
+  text(ctx, slide, `${ctx.copy.photo}: ${ref!.credit}`, { x: 0, y: H - 0.2, w: W - 0.1, h: 0.2, size: 6.5, color: "D0D5DA", align: "right" });
+  rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, overlay);
+  return slide;
 }
 
 function header(ctx: Ctx, slide: PptSlide, theme: Theme, kicker: string, title: string, size = 23) {
@@ -204,13 +255,7 @@ async function cover(ctx: Ctx) {
   const { outline } = ctx;
   const { city, date } = ctx.base;
   const p = ctx.copy.profile;
-  let slide: PptSlide;
-  if (outline?.coverPhoto) {
-    slide = ctx.pres.addSlide();
-    slide.background = { color: ctx.client.dark };
-    await photo(ctx, slide, outline.coverPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
-    rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 30);
-  } else slide = await darkSlide(ctx, ctx.client.dark);
+  const slide = await backdrop(ctx, outline?.coverPhoto, 30);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
   if (ctx.clientLogo) {
     const h = 0.75;
@@ -501,13 +546,7 @@ async function team(ctx: Ctx) {
 async function closing(ctx: Ctx) {
   const { outline } = ctx;
   const c = ctx.copy.closing;
-  let slide: PptSlide;
-  if (outline?.closingPhoto) {
-    slide = ctx.pres.addSlide();
-    slide.background = { color: ctx.client.dark };
-    await photo(ctx, slide, outline.closingPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
-    rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 22);
-  } else slide = await darkSlide(ctx, ctx.client.dark);
+  const slide = await backdrop(ctx, outline?.closingPhoto, 22);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
   const accent = outline ? light(ctx.client.accent) : SKY;
   text(ctx, slide, c.thankYou, { x: M, y: 1.75, w: 8, h: 0.4, size: 16, bold: true, color: accent, face: "head" });
@@ -780,32 +819,21 @@ const FONTS = {
 
 const write = async (pres: pptxgen) => (await pres.write({ outputType: "nodebuffer" })) as Buffer;
 
-/**
- * Drops the photos the deck cannot use: an id find_photos never returned, or a photo its host would not let
- * the server download. Every layout works without its photo.
- */
-async function usablePhotos(outline: Outline, photos: Map<string, PhotoRef>): Promise<Outline> {
-  const ok = async (id?: string) => {
-    const ref = id ? photos.get(id) : undefined;
-    if (!ref) return false;
-    return croppedPhoto(ref.url, 1).then(
-      () => true,
-      (err) => (console.error(`Photo ${ref.url} skipped:`, err), false),
-    );
-  };
-  const keep = async (id?: string) => ((await ok(id)) ? id : undefined);
+/** Drops photo ids find_photos never returned. A photo that cannot be downloaded gets a placeholder instead. */
+function knownPhotos(outline: Outline, photos: Map<string, PhotoRef>): Outline {
+  const keep = (id?: string) => (id && photos.has(id) ? id : undefined);
   return {
     ...outline,
-    coverPhoto: await keep(outline.coverPhoto),
-    closingPhoto: await keep(outline.closingPhoto),
-    slides: await Promise.all(outline.slides.map(async (s) => ("photo" in s ? { ...s, photo: await keep(s.photo) } : s) as Slide)),
+    coverPhoto: keep(outline.coverPhoto),
+    closingPhoto: keep(outline.closingPhoto),
+    slides: outline.slides.map((s) => ("photo" in s ? { ...s, photo: keep(s.photo) } : s) as Slide),
   };
 }
 
 /** Renders a client deck: cover, the AP Plus introduction, the client part and the closing slide, in the client's colors. */
 export async function renderDeck(input: DeckInput): Promise<Buffer> {
   const { language } = input;
-  const outline = await usablePhotos(input.outline, input.photos);
+  const outline = knownPhotos(input.outline, input.photos);
   const copy = COPY[language];
   const ctx: Ctx = {
     pres: presentation(language, `${outline.title} - ${outline.clientName}`),

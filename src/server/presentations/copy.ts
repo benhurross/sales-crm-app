@@ -14,6 +14,7 @@ export interface DeckCopy {
   presentedBy: string;
   confidential: string;
   photo: string;
+  placeholder: { label: string; open: string; find: string };
   months: string[];
   profile: { kicker: string; title: string; subtitle: string; footer: string };
   question: { kicker: string; quote: string; lead: string; exposures: Card[]; answer: string };
@@ -39,6 +40,7 @@ const en: DeckCopy = {
   presentedBy: "Presented by Authorized Policy Insurance Brokers (AP Plus)",
   confidential: "Confidential",
   photo: "Photo",
+  placeholder: { label: "Photo", open: "Open the photo to download", find: "Find a photo" },
   months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   profile: {
     kicker: "Company Profile",
@@ -236,6 +238,7 @@ const ar: DeckCopy = {
   presentedBy: "مقدم من الوثيقة المعتمدة لوساطة التأمين (AP Plus)",
   confidential: "سري",
   photo: "صورة",
+  placeholder: { label: "صورة", open: "افتح الصورة لتنزيلها", find: "ابحث عن صورة" },
   months: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
   profile: {
     kicker: "الملف التعريفي",
