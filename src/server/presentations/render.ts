@@ -117,12 +117,8 @@ async function iconAt(ctx: Ctx, slide: PptSlide, name: string, color: string, x:
 }
 
 async function photo(ctx: Ctx, slide: PptSlide, id: string, b: Box, creditColor = MUTED) {
-  const ref = ctx.photos.get(id);
-  if (!ref) throw new Error(`Unknown photo id "${id}". Use an id returned by find_photos.`);
-  // a photo host can refuse the server's download; the slide then keeps its plain background
-  const pic = await croppedPhoto(ref.url, b.w / b.h).catch((err) => console.error(`Photo ${ref.url} skipped:`, err));
-  if (!pic) return;
-  image(ctx, slide, pic, b);
+  const ref = ctx.photos.get(id)!;
+  image(ctx, slide, await croppedPhoto(ref.url, b.w / b.h), b);
   text(ctx, slide, `${ctx.copy.photo}: ${ref.credit}`, { x: b.x, y: b.y + b.h + 0.04, w: b.w, h: 0.2, size: 6.5, color: creditColor, align: "right" });
 }
 
@@ -180,10 +176,10 @@ async function circleIcon(ctx: Ctx, slide: PptSlide, name: string, x: number, y:
   await iconAt(ctx, slide, name, fg, x + (size - s) / 2, y + (size - s) / 2, s);
 }
 
-/** A navy slide with the faint AP Plus shield in the far corner. */
-async function darkSlide(ctx: Ctx) {
+/** A dark slide, AP Plus navy unless given the client's color, with the faint AP Plus shield in the far corner. */
+async function darkSlide(ctx: Ctx, color = NAVY) {
   const slide = ctx.pres.addSlide();
-  slide.background = { color: NAVY };
+  slide.background = { color };
   const h = 5.6;
   image(ctx, slide, await apMark(), { x: W - 4.3, y: H - h + 0.6, w: h * (110.3 / 126.2), h });
   return slide;
@@ -209,12 +205,12 @@ async function cover(ctx: Ctx) {
   const { city, date } = ctx.base;
   const p = ctx.copy.profile;
   let slide: PptSlide;
-  if (outline) {
+  if (outline?.coverPhoto) {
     slide = ctx.pres.addSlide();
     slide.background = { color: ctx.client.dark };
     await photo(ctx, slide, outline.coverPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
     rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 30);
-  } else slide = await darkSlide(ctx);
+  } else slide = await darkSlide(ctx, ctx.client.dark);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
   if (ctx.clientLogo) {
     const h = 0.75;
@@ -511,7 +507,7 @@ async function closing(ctx: Ctx) {
     slide.background = { color: ctx.client.dark };
     await photo(ctx, slide, outline.closingPhoto, { x: 0, y: 0, w: W, h: H }, "D0D5DA");
     rect(ctx, slide, { x: 0, y: 0, w: W, h: H }, ctx.client.dark, 22);
-  } else slide = await darkSlide(ctx);
+  } else slide = await darkSlide(ctx, ctx.client.dark);
   imageByHeight(ctx, slide, await apLogo("white"), M, 0.45, 0.6);
   const accent = outline ? light(ctx.client.accent) : SKY;
   text(ctx, slide, c.thankYou, { x: M, y: 1.75, w: 8, h: 0.4, size: 16, bold: true, color: accent, face: "head" });
@@ -632,9 +628,9 @@ async function clientSlide(ctx: Ctx, s: Slide) {
       break;
     }
     case "photo": {
-      await photo(ctx, slide, s.photo, { x: M, y: TOP, w: 4.6, h: 4.75 });
-      const x = M + 5.0;
-      const w = CW - 5.0;
+      if (s.photo) await photo(ctx, slide, s.photo, { x: M, y: TOP, w: 4.6, h: 4.75 });
+      const x = s.photo ? M + 5.0 : M;
+      const w = s.photo ? CW - 5.0 : CW;
       // about 12 characters an inch at 12pt, 0.22in a line
       const textH = Math.ceil(s.text.length / (w * 12)) * 0.22 + 0.1;
       text(ctx, slide, s.text, { x, y: TOP, w, h: textH, size: 12, color: INK, spacing: 1.2 });
@@ -784,9 +780,32 @@ const FONTS = {
 
 const write = async (pres: pptxgen) => (await pres.write({ outputType: "nodebuffer" })) as Buffer;
 
+/**
+ * Drops the photos the deck cannot use: an id find_photos never returned, or a photo its host would not let
+ * the server download. Every layout works without its photo.
+ */
+async function usablePhotos(outline: Outline, photos: Map<string, PhotoRef>): Promise<Outline> {
+  const ok = async (id?: string) => {
+    const ref = id ? photos.get(id) : undefined;
+    if (!ref) return false;
+    return croppedPhoto(ref.url, 1).then(
+      () => true,
+      (err) => (console.error(`Photo ${ref.url} skipped:`, err), false),
+    );
+  };
+  const keep = async (id?: string) => ((await ok(id)) ? id : undefined);
+  return {
+    ...outline,
+    coverPhoto: await keep(outline.coverPhoto),
+    closingPhoto: await keep(outline.closingPhoto),
+    slides: await Promise.all(outline.slides.map(async (s) => ("photo" in s ? { ...s, photo: await keep(s.photo) } : s) as Slide)),
+  };
+}
+
 /** Renders a client deck: cover, the AP Plus introduction, the client part and the closing slide, in the client's colors. */
 export async function renderDeck(input: DeckInput): Promise<Buffer> {
-  const { outline, language } = input;
+  const { language } = input;
+  const outline = await usablePhotos(input.outline, input.photos);
   const copy = COPY[language];
   const ctx: Ctx = {
     pres: presentation(language, `${outline.title} - ${outline.clientName}`),

@@ -64,10 +64,12 @@ describe("rendering", () => {
     expect(await slideCount(file)).toBe(1 + 5 + sampleOutline.slides.length + 1);
   }, 30_000);
 
-  it("names an unknown photo id so Claude can fix the outline", async () => {
-    const outline = { ...sampleOutline, coverPhoto: "photo99" };
-    await expect(renderDeck({ outline, language: "en", photos, website: "https://example.com", city: "Jeddah", date: new Date() })).rejects.toThrow(/photo99/);
-  });
+  it("builds the deck without the photos it cannot use", async () => {
+    const outline = { ...sampleOutline, coverPhoto: "none", closingPhoto: undefined };
+    const broken = new Map([...photos].map(([id, p]) => [id, { ...p, url: "data:image/png;base64,bm90IGFuIGltYWdl" }]));
+    const file = await renderDeck({ outline, language: "en", photos: broken, website: "https://example.com", city: "Jeddah", date: new Date() });
+    expect(await slideCount(file)).toBe(1 + 5 + sampleOutline.slides.length + 1);
+  }, 30_000);
 
   it("builds the story-first Company Profile: cover, thirteen story slides and the closing slide", async () => {
     const file = await renderProfile({ language: "ar", city: "جدة", date: new Date() });

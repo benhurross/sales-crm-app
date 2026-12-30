@@ -64,7 +64,7 @@ const comparison = z.object({
 const photoSlide = z.object({
   type: z.literal("photo"),
   ...common,
-  photo,
+  photo: photo.optional().describe("An id from find_photos; without one the text spans the slide"),
   text: text(420),
   bullets: z.array(text(110)).max(4).optional(),
   callout: z.object({ label: text(30), text: text(200) }).optional(),
@@ -115,7 +115,7 @@ export const outlineSchema = z.object({
     accent: hex.describe("The client's secondary brand color, used for labels and highlights"),
   }),
   clientLogoUrl: z.string().url().optional().describe("The client's logo image (png, jpg or svg) on its own website"),
-  coverPhoto: photo,
+  coverPhoto: photo.optional().describe("An id from find_photos; leave out if no photo fits or photo search is unavailable"),
   closingPhoto: photo.optional(),
   closingLine: text(140).describe("One line under 'Thank you'"),
   slides: z.array(slideSchema).min(5).max(11),
