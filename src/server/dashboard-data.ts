@@ -1,7 +1,7 @@
 import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
-import type { DashboardLead } from "@/lib/dashboard";
+import { producersInYear, type DashboardLead } from "@/lib/dashboard";
 import { leadInYear, targetFor } from "@/server/years";
 
 export interface DashboardData {
@@ -76,5 +76,5 @@ export async function loadDashboardData(user: { id: string; role?: string | null
     producerFilter ? prospectsQuery.where(eq(schema.prospectClient.producerId, producerFilter)) : prospectsQuery,
   ]);
 
-  return { leads, producers, prospects };
+  return { leads, producers: producersInYear(producers, year, new Set(leads.map((l) => l.producerId))), prospects };
 }

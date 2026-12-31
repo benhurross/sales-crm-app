@@ -4,6 +4,7 @@ import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
 import { leadInYear, targetFor, yearParam } from "@/server/years";
+import { producersInYear } from "@/lib/dashboard";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     .groupBy(schema.lead.producerId)
     .as("secured");
 
-  const rows = await db
+  const all = await db
     .select({
       id: schema.producer.id,
       code: schema.producer.code,
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
     .from(schema.producer)
     .leftJoin(secured, eq(schema.producer.id, secured.producerId))
     .orderBy(schema.producer.name);
+  const rows = producersInYear(all, year, new Set(all.filter((r) => r.totalLeads > 0).map((r) => r.id)));
 
   if (session.user.role === "salesman") {
     const [myProducer] = await db

@@ -1,7 +1,8 @@
 "use client";
 
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PageImage } from "./edit";
+import { textMatches, type RedactBox } from "./redact";
 import type { TextPiece } from "./word";
 
 /** The PDF reader loads only in the browser, with its worker beside it. */
@@ -22,13 +23,14 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
 
 export const readFile = async (file: File) => new Uint8Array(await file.arrayBuffer());
 
-/** A page drawn as an image, `width` pixels wide, as it is displayed (rotation applied). */
+/** A page drawn as an image, `width` pixels wide, as it is displayed (rotation applied), with any black boxes painted over it. */
 export async function renderPage(
   doc: PDFDocumentProxy,
   index: number,
   width: number,
   type = "image/png",
   quality?: number,
+  boxes: RedactBox[] = [],
 ): Promise<{ url: string; blob: Blob; width: number; height: number }> {
   const page = await doc.getPage(index + 1);
   const base = page.getViewport({ scale: 1 });
@@ -41,6 +43,8 @@ export async function renderPage(
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvas, viewport }).promise;
+  ctx.fillStyle = "#000";
+  for (const b of boxes) ctx.fillRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
   const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), type, quality));
   page.cleanup();
   return {
@@ -70,30 +74,76 @@ export async function pageImages(bytes: Uint8Array, dpi: number, quality: number
   return out;
 }
 
+async function textPieces(page: PDFPageProxy): Promise<TextPiece[]> {
+  const content = await page.getTextContent();
+  return content.items.flatMap((item) =>
+    "str" in item
+      ? [
+          {
+            str: item.str,
+            x: item.transform[4],
+            y: item.transform[5],
+            width: item.width,
+            height: Math.abs(item.transform[3]) || item.height,
+          },
+        ]
+      : [],
+  );
+}
+
 /** Each page's text pieces, for PDF to Word. A scanned PDF has none. */
 export async function pageText(bytes: Uint8Array): Promise<TextPiece[][]> {
   const doc = await openPdf(bytes);
   const pages: TextPiece[][] = [];
-  for (let i = 0; i < doc.numPages; i++) {
-    const content = await (await doc.getPage(i + 1)).getTextContent();
-    pages.push(
-      content.items.flatMap((item) =>
-        "str" in item
-          ? [
-              {
-                str: item.str,
-                x: item.transform[4],
-                y: item.transform[5],
-                width: item.width,
-                height: Math.abs(item.transform[3]) || item.height,
-              },
-            ]
-          : [],
-      ),
-    );
-  }
+  for (let i = 0; i < doc.numPages; i++) pages.push(await textPieces(await doc.getPage(i + 1)));
   await doc.close();
   return pages;
+}
+
+/** A black box over every place `query` appears in the PDF's text. */
+export async function findText(bytes: Uint8Array, query: string): Promise<RedactBox[]> {
+  const doc = await openPdf(bytes);
+  const boxes: RedactBox[] = [];
+  // widths in a common sans-serif, close enough to place a match inside a line of text
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = "100px Arial, Helvetica, sans-serif";
+  const measure = (text: string) => ctx.measureText(text).width;
+  for (let i = 0; i < doc.numPages; i++) {
+    const page = await doc.getPage(i + 1);
+    const viewport = page.getViewport({ scale: 1 });
+    for (const rect of textMatches(await textPieces(page), query, measure)) {
+      const [x0, y0] = viewport.convertToViewportPoint(rect[0], rect[1]);
+      const [x1, y1] = viewport.convertToViewportPoint(rect[2], rect[3]);
+      boxes.push({
+        page: i,
+        x: Math.min(x0, x1) / viewport.width,
+        y: Math.min(y0, y1) / viewport.height,
+        w: Math.abs(x1 - x0) / viewport.width,
+        h: Math.abs(y1 - y0) / viewport.height,
+      });
+    }
+  }
+  await doc.close();
+  return boxes;
+}
+
+/** Each page with black boxes drawn as an image with the boxes burnt in; null for a page without any. */
+export async function redactedPages(bytes: Uint8Array, boxes: RedactBox[], dpi = 150): Promise<(PageImage | null)[]> {
+  const doc = await openPdf(bytes);
+  const out: (PageImage | null)[] = [];
+  for (let i = 0; i < doc.numPages; i++) {
+    const mine = boxes.filter((b) => b.page === i);
+    if (!mine.length) {
+      out.push(null);
+      continue;
+    }
+    const size = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
+    const img = await renderPage(doc, i, (size.width / 72) * dpi, "image/jpeg", 0.9, mine);
+    URL.revokeObjectURL(img.url);
+    out.push({ jpg: new Uint8Array(await img.blob.arrayBuffer()), width: img.width, height: img.height });
+  }
+  await doc.close();
+  return out;
 }
 
 /** Saves bytes or a blob as a file in the user's downloads. */

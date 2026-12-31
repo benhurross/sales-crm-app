@@ -602,7 +602,7 @@
   },
   "pdf": {
     "title": "PDF toolkit",
-    "description": "Merge, split and organize PDFs, turn them into Word, make them from images, and add page numbers or a watermark.",
+    "description": "Merge, split and organize PDFs, black out details, turn them into Word, make them from images, and add page numbers or a watermark.",
     "private": "Your files never leave this computer: every tool runs in your browser, and nothing is uploaded.",
     "chooseFile": "Choose a PDF",
     "chooseFiles": "Choose PDFs",
@@ -731,6 +731,21 @@
       "opacity": "Strength ({value}%)",
       "action": "Apply and download"
     },
-    "orDropMany": "or drop them here"
+    "orDropMany": "or drop them here",
+    "redact": {
+      "title": "Black out",
+      "short": "Hide IDs, IBANs or salaries",
+      "description": "Black out details such as IDs, IBANs or salaries before you send a PDF on.",
+      "hint": "Drag on the page to draw a black box, or find a word or number to black out everywhere it appears.",
+      "find": "Text to black out",
+      "findPlaceholder": "For example an IBAN, ID number or name",
+      "findAction": "Find and black out",
+      "found": "{count, plural, one {# place blacked out} other {# places blacked out}}",
+      "notFound": "Not found. If the PDF is a scan, draw the boxes yourself.",
+      "boxes": "{count, plural, one {# box} other {# boxes}} on {pages, plural, one {# page} other {# pages}}",
+      "clear": "Remove all boxes",
+      "save": "Black out and download",
+      "note": "Pages with boxes are saved as images, so the hidden text cannot be copied, searched or uncovered. Other pages stay as they are, and the file's title and author are removed."
+    }
   }
 }

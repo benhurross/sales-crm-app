@@ -12,10 +12,12 @@ import {
   organizePdf,
   pageSizes,
   parseRanges,
+  redactPdf,
   splitPdf,
   stampPdf,
   toPageSpace,
 } from "../src/lib/pdf/edit";
+import { textMatches } from "../src/lib/pdf/redact";
 import { pageParagraphs, type TextPiece } from "../src/lib/pdf/word";
 
 /** A PDF whose pages each say their number, so their order can be checked. */
@@ -217,5 +219,42 @@ describe("PDF to Word", () => {
 
   it("turns joined Arabic letter shapes into ordinary letters", () => {
     expect(pageParagraphs([piece("\ufedf\ufee4\ufee0\ufed2", 300, 700, 11, 30)])[0].text).toBe("لملف");
+  });
+});
+
+describe("black out", () => {
+  const piece = (str: string, x = 100, width = 100): TextPiece => ({ str, x, y: 500, width, height: 10 });
+
+  it("finds every match inside a piece, ignoring case", () => {
+    const [a, b] = textMatches([piece("iban SA03 and sa03")], "sa03");
+    expect(a[0]).toBeCloseTo(100 + (5 / 18) * 100 - 2);
+    expect(a[2]).toBeCloseTo(100 + (9 / 18) * 100 + 2);
+    expect(b[0]).toBeCloseTo(100 + (14 / 18) * 100 - 2);
+    expect(a[1]).toBeLessThan(500);
+    expect(a[3]).toBe(510);
+  });
+
+  it("counts Arabic matches from the right", () => {
+    const [[x0, , x1]] = textMatches([piece("رقم الهوية")], "رقم");
+    expect(x0).toBeCloseTo(100 + 0.7 * 100 - 2);
+    expect(x1).toBeCloseTo(202);
+  });
+
+  it("places a match by measured width when given one", () => {
+    const wide = (text: string) => [...text].reduce((w, c) => w + (c === "w" ? 3 : 1), 0);
+    const [[x0, , x1]] = textMatches([piece("WWab", 100, 80)], "ab", wide);
+    expect(x0).toBeCloseTo(100 + (6 / 8) * 80 - 2);
+    expect(x1).toBeCloseTo(182);
+  });
+
+  it("finds nothing for an empty search", () => {
+    expect(textMatches([piece("anything")], "  ")).toEqual([]);
+  });
+
+  it("replaces only the pages with boxes and leaves the details behind", async () => {
+    const jpg = new Uint8Array(await sharp({ create: { width: 20, height: 30, channels: 3, background: "#000" } }).jpeg().toBuffer());
+    const out = await open(await redactPdf(await samplePdf(3), [null, { jpg, width: 300, height: 400 }, null]));
+    expect(out.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([[595, 842], [300, 400], [595, 842]]);
+    expect(out.getTitle()).toBeUndefined();
   });
 });

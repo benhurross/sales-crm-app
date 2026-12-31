@@ -8,6 +8,7 @@ import { FillTool } from "../_tools/fill";
 import { ImagesTool } from "../_tools/images";
 import { MergeTool } from "../_tools/merge";
 import { OrganizeTool } from "../_tools/organize";
+import { RedactTool } from "../_tools/redact";
 import { SignTool } from "../_tools/sign";
 import { SplitTool } from "../_tools/split";
 import { StampTool } from "../_tools/stamp";
@@ -20,6 +21,7 @@ const COMPONENTS: Record<ToolKey, ComponentType> = {
   compress: CompressTool,
   fill: FillTool,
   sign: SignTool,
+  redact: RedactTool,
   word: WordTool,
   images: ImagesTool,
   stamp: StampTool,

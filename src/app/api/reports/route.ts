@@ -4,6 +4,7 @@ import * as schema from "@/server/db/schema";
 import { getSession } from "@/server/session";
 import { apiError } from "@/server/api-error";
 import { leadInYear, targetFor, yearParam } from "@/server/years";
+import { producersInYear, yearTarget } from "@/lib/dashboard";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
@@ -42,12 +43,16 @@ export async function GET(request: Request) {
       code: schema.producer.code,
       name: schema.producer.name,
       annualTarget: targetFor(year),
+      employmentStatus: schema.producer.employmentStatus,
+      leavingDate: schema.producer.leavingDate,
     })
     .from(schema.producer)
     .orderBy(schema.producer.name);
-  const producers = producerFilter
-    ? await producersQuery.where(eq(schema.producer.id, producerFilter))
-    : await producersQuery;
+  const all = producerFilter ? await producersQuery.where(eq(schema.producer.id, producerFilter)) : await producersQuery;
+  const producers = producersInYear(all, year, new Set(leads.map((l) => l.producerId))).map(({ employmentStatus, leavingDate, ...p }) => ({
+    ...p,
+    annualTarget: String(yearTarget({ annualTarget: p.annualTarget, employmentStatus, leavingDate }, year)),
+  }));
 
   return Response.json({ leads, producers });
 }

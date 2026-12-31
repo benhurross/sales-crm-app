@@ -90,6 +90,27 @@ export async function pdfFromPageImages(pages: PageImage[]): Promise<Uint8Array>
   return out.save({ useObjectStreams: true });
 }
 
+/**
+ * A redacted copy: each page that has an image in `images` is replaced by it, so the text under its
+ * black boxes is gone for good, and the other pages are copied as they are. The copy is a new
+ * document, so the original's title, author and other details are left behind.
+ */
+export async function redactPdf(file: Uint8Array, images: (PageImage | null)[]): Promise<Uint8Array> {
+  const src = await load(file);
+  const out = await PDFDocument.create();
+  const kept = images.flatMap((img, i) => (img ? [] : [i]));
+  const copies = new Map((await out.copyPages(src, kept)).map((p, j) => [kept[j], p]));
+  for (const [i, img] of images.entries()) {
+    if (!img) {
+      out.addPage(copies.get(i)!);
+      continue;
+    }
+    const jpg = await out.embedJpg(img.jpg);
+    out.addPage([img.width, img.height]).drawImage(jpg, { x: 0, y: 0, width: img.width, height: img.height });
+  }
+  return out.save({ useObjectStreams: true });
+}
+
 /** Whether a standard PDF font can write this text; it cannot write Arabic, for one. */
 export function canEncode(font: PDFFont, text: string): boolean {
   try {

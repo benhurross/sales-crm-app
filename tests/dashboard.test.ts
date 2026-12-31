@@ -5,6 +5,7 @@ import {
   monthOf,
   paceStatus,
   producerLeaderboard,
+  producersInYear,
   teamTarget,
   yearTarget,
   yearElapsed,
@@ -246,5 +247,20 @@ describe("yearTarget and teamTarget", () => {
     );
     expect(rows.map((r) => r.name)).toEqual(["Gone with leads", "Active", "Left in June"]);
     expect(rows[2].target).toBeCloseTo(495.89, 2);
+  });
+});
+
+describe("producersInYear", () => {
+  const p = (id: number, employmentStatus: string, leavingDate: string | null) => ({ id, annualTarget: "1", employmentStatus, leavingDate });
+  const all = [p(1, "Active", null), p(2, "Resigned", "2026-06-30"), p(3, "Resigned", "2025-12-31"), p(4, "Resigned", null), p(5, "Transferred", null)];
+
+  it("keeps active salesmen and those who left during or after the year", () => {
+    expect(producersInYear(all, 2026, new Set()).map((x) => x.id)).toEqual([1, 2]);
+    expect(producersInYear(all, 2025, new Set()).map((x) => x.id)).toEqual([1, 2, 3]);
+    expect(producersInYear(all, 2027, new Set()).map((x) => x.id)).toEqual([1]);
+  });
+
+  it("keeps a former salesman who has leads in the year", () => {
+    expect(producersInYear(all, 2026, new Set([4])).map((x) => x.id)).toEqual([1, 2, 4]);
   });
 });

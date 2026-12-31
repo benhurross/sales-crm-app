@@ -11,6 +11,7 @@ import { apiError } from "@/server/api-error";
 import { localeFromRequest } from "@/i18n/server";
 import { exportLanguage } from "@/server/exports/letterhead";
 import { leadInYear, targetFor, yearParam } from "@/server/years";
+import { producersInYear, yearTarget } from "@/lib/dashboard";
 
 export async function GET(request: Request) {
   const session = await getSession(request);
@@ -71,6 +72,7 @@ export async function GET(request: Request) {
     .leftJoin(schema.producer, eq(schema.lead.producerId, schema.producer.id));
 
   let leads = await leadsQuery.where(and(leadInYear(year), producerFilter ? eq(schema.lead.producerId, producerFilter) : undefined));
+  const withLeads = new Set(leads.map((l) => l.producerId));
 
   if (from) leads = leads.filter((l) => l.policyDate >= from);
   if (to) leads = leads.filter((l) => l.policyDate <= to);
@@ -83,9 +85,12 @@ export async function GET(request: Request) {
       code: schema.producer.code,
       name: schema.producer.name,
       annualTarget: targetFor(year),
+      employmentStatus: schema.producer.employmentStatus,
+      leavingDate: schema.producer.leavingDate,
     })
     .from(schema.producer)
-    .orderBy(schema.producer.name);
+    .orderBy(schema.producer.name)
+    .then((all) => producersInYear(all, year, withLeads).map((p) => ({ ...p, annualTarget: String(yearTarget(p, year)) })));
 
   const rows = buildProducerReport(
     leads as ReportLead[],

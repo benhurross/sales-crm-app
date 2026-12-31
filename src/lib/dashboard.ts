@@ -160,6 +160,14 @@ export function yearTarget(p: ProducerTarget, year: number): number {
   return annual * Math.min(1, Math.max(0, worked));
 }
 
+/**
+ * The salesmen who belong in `year`'s reports: everyone still active, those who resigned or
+ * transferred during or after that year, and anyone with leads in it.
+ */
+export function producersInYear<T extends ProducerTarget & { id: number }>(producers: T[], year: number, withLeads: Set<number>): T[] {
+  return producers.filter((p) => isActive(p) || (p.leavingDate ?? "") >= `${year}-01-01` || withLeads.has(p.id));
+}
+
 /** The team's target for `year`: active salesmen in full, former salesmen up to their leaving date. */
 export function teamTarget(producers: ProducerTarget[], year: number): number {
   return producers.reduce((sum, p) => sum + yearTarget(p, year), 0);
